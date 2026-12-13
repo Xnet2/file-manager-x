@@ -178,7 +178,7 @@ final class Dialogs {
             cbx.setText(checkLabel);
             cbx.setTextColor(Ui.TEXT);
             cbx.setTextSize(14.5f);
-            cbx.setButtonTintList(Ui.csl(Ui.PRIMARY));
+            C.check(cbx, Ui.csl(Ui.PRIMARY));
             box.addView(cbx, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), -6, 10, 0, 0));
         }
         Dialog d = make(a, box, false);

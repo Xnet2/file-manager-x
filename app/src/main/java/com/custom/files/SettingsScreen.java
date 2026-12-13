@@ -54,7 +54,7 @@ final class SettingsScreen extends LinearLayout implements MainActivity.Screen {
         body.addView(h, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 10, 20, 10, 8));
         LinearLayout c = Ui.vbox(a);
         c.setBackground(Ui.round(Ui.SURFACE, 18));
-        c.setClipToOutline(true);
+        C.clip(c);
         body.addView(c);
         return c;
     }

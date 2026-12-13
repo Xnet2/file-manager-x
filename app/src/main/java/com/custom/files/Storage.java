@@ -3,8 +3,6 @@ package com.custom.files;
 import android.content.Context;
 import android.os.Environment;
 import android.os.StatFs;
-import android.os.storage.StorageManager;
-import android.os.storage.StorageVolume;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -25,7 +23,6 @@ final class Storage {
         ArrayList<Vol> l = cache;
         if (l != null && !refresh) return l;
         l = new ArrayList<>();
-        StorageManager sm = (StorageManager) c.getSystemService(Context.STORAGE_SERVICE);
         File[] dirs;
         try { dirs = c.getExternalFilesDirs(null); } catch (Exception e) { dirs = new File[0]; }
         for (File d : dirs) {
@@ -35,13 +32,11 @@ final class Storage {
             if (i <= 0) continue;
             Vol v = new Vol();
             v.root = new File(p.substring(0, i));
-            StorageVolume sv = null;
-            try { sv = sm.getStorageVolume(v.root); } catch (Exception ignored) { }
-            v.primary = sv != null ? sv.isPrimary() : l.isEmpty();
+            String[] sv = C.volume(c, v.root);
+            v.primary = sv != null ? sv[0].equals("1") : l.isEmpty();
             if (v.primary) v.label = "אחסון פנימי";
             else {
-                String desc = "";
-                try { desc = sv == null ? "" : sv.getDescription(c); } catch (Exception ignored) { }
+                String desc = sv == null ? p : sv[1]; // without a description the path itself often says "usb"
                 v.label = desc != null && desc.toLowerCase(Locale.ROOT).contains("usb") ? "כונן USB" : "כרטיס SD";
             }
             try {

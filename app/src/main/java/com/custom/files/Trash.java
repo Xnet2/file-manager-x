@@ -52,7 +52,7 @@ final class Trash {
             out.add(it);
         }
         if (ed != null) ed.apply();
-        out.sort((a, b) -> Long.compare(b.trashTime, a.trashTime));
+        java.util.Collections.sort(out, (a, b) -> Long.compare(b.trashTime, a.trashTime));
         return out;
     }
 

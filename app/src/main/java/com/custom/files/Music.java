@@ -61,7 +61,7 @@ final class Music {
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFFFFD27A, 0xFFF59E0B});
         g.setCornerRadius(Ui.dp(radius));
         art.setBackground(g);
-        art.setClipToOutline(true);
+        C.clip(art);
         art.addView(Ui.img(a, R.drawable.ic_audio, 0xCCFFFFFF), new FrameLayout.LayoutParams(Ui.dp(noteDp), Ui.dp(noteDp), Gravity.CENTER));
         ImageView img = new ImageView(a);
         img.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -117,7 +117,7 @@ final class Music {
             // artwork, square and as large as fits
             FrameLayout artWrap = new FrameLayout(a);
             FrameLayout artBox = artView(a, 28, 96, art);
-            artBox.setElevation(Ui.dp(10));
+            C.elev(artBox, Ui.dp(10));
             artWrap.addView(new FitSquare(a, artBox), new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH, Gravity.CENTER));
             Ui.pad(artWrap, 32, 12, 32, 12);
             addView(artWrap, Ui.lp(Ui.MATCH, 0, 1));
@@ -152,9 +152,9 @@ final class Music {
             seekBox.setLayoutDirection(LAYOUT_DIRECTION_LTR);
             Ui.pad(seekBox, 14, 14, 14, 0);
             seek = new SeekBar(a);
-            seek.setProgressTintList(Ui.csl(Ui.PRIMARY));
-            seek.setThumbTintList(Ui.csl(Ui.PRIMARY));
-            seek.setProgressBackgroundTintList(Ui.csl(0xFFB0B8C4));
+            C.bar(seek, Ui.csl(Ui.PRIMARY));
+            C.thumb(seek, Ui.csl(Ui.PRIMARY));
+            C.barBack(seek, Ui.csl(0xFFB0B8C4));
             seekBox.addView(seek, Ui.lp(Ui.MATCH, Ui.WRAP));
             LinearLayout times = Ui.hbox(a);
             Ui.pad(times, 16, 0, 16, 0);
@@ -182,8 +182,8 @@ final class Music {
             shuffle = Ui.iconBtn(a, R.drawable.ic_shuffle, Ui.TEXT2, "ערבוב", v -> Player.toggleShuffle());
             ImageView prev = Ui.iconBtn(a, R.drawable.ic_prev, Ui.TEXT, "הקודם", v -> Player.prev());
             play = Ui.img(a, R.drawable.ic_play, 0xFFFFFFFF);
-            play.setBackground(new android.graphics.drawable.RippleDrawable(Ui.csl(0x40FFFFFF), Ui.oval(Ui.PRIMARY), null));
-            play.setElevation(Ui.dp(6));
+            play.setBackground(C.ripple(0x40FFFFFF, Ui.oval(Ui.PRIMARY), Ui.oval(0xFFFFFFFF)));
+            C.elev(play, Ui.dp(6));
             int pp = Ui.dp(20);
             play.setPadding(pp, pp, pp, pp);
             play.setOnClickListener(v -> Player.toggle());
@@ -209,7 +209,7 @@ final class Music {
             speedChip = chip(R.drawable.ic_speed, v -> speedSheet());
             sleepChip = chip(R.drawable.ic_timer, v -> sleepSheet());
             queueChip = chip(R.drawable.ic_queue, v -> queueSheet(a));
-            chips.addView((View) speedChip.getParent());
+            if (C.SPEED) chips.addView((View) speedChip.getParent());
             chips.addView((View) sleepChip.getParent());
             chips.addView((View) queueChip.getParent());
             addView(chips);
@@ -242,10 +242,10 @@ final class Music {
             File f = Player.current();
             from.setText(f != null && f.getParentFile() != null ? f.getParentFile().getName() : "");
             art[0].setImageBitmap(Player.art);
-            play.setImageResource(Player.playing() ? R.drawable.ic_pause : R.drawable.ic_play);
-            shuffle.setImageTintList(Ui.csl(Player.shuffle ? Ui.PRIMARY : Ui.TEXT3));
-            repeat.setImageResource(Player.repeat == Player.REPEAT_ONE ? R.drawable.ic_repeat_one : R.drawable.ic_repeat);
-            repeat.setImageTintList(Ui.csl(Player.repeat == Player.REPEAT_OFF ? Ui.TEXT3 : Ui.PRIMARY));
+            C.icon(play, Player.playing() ? R.drawable.ic_pause : R.drawable.ic_play);
+            C.tint(shuffle, Ui.csl(Player.shuffle ? Ui.PRIMARY : Ui.TEXT3));
+            C.icon(repeat, Player.repeat == Player.REPEAT_ONE ? R.drawable.ic_repeat_one : R.drawable.ic_repeat);
+            C.tint(repeat, Ui.csl(Player.repeat == Player.REPEAT_OFF ? Ui.TEXT3 : Ui.PRIMARY));
             dur.setText(Player.time(Player.duration()));
             seek.setMax(Math.max(1, Player.duration()));
             speedChip.setText(fmtSpeed(Player.speed));
@@ -310,7 +310,7 @@ final class Music {
 
     static String fmtSpeed(float s) {
         String t = s == (int) s ? String.valueOf((int) s) : String.valueOf(s);
-        return "⁦" + t + "x⁩";
+        return C.ltr(t + "x");
     }
 
     // ================================================================= queue
@@ -352,7 +352,7 @@ final class Music {
                 }
                 boolean cur = p == Player.idx;
                 ImageView ic = (ImageView) r.getChildAt(0);
-                ic.setImageTintList(Ui.csl(cur ? Ui.PRIMARY : Ui.TEXT3));
+                C.tint(ic, Ui.csl(cur ? Ui.PRIMARY : Ui.TEXT3));
                 TextView n = (TextView) r.getChildAt(1);
                 n.setText(Fx.base(Player.queue.get(p).getName()));
                 n.setTextColor(cur ? Ui.PRIMARY : Ui.TEXT);
@@ -399,7 +399,7 @@ final class Music {
             this.a = a;
             setOrientation(VERTICAL);
             setBackgroundColor(Ui.SURFACE);
-            setElevation(Ui.dp(12));
+            C.elev(this, Ui.dp(12));
             FrameLayout track = new FrameLayout(a);
             track.setBackgroundColor(Ui.DIVIDER);
             progress = new View(a);
@@ -518,7 +518,7 @@ final class Music {
             title.setText(Player.title);
             sub.setText(Player.artist.isEmpty() ? Player.album : Player.artist);
             art[0].setImageBitmap(Player.art);
-            play.setImageResource(Player.playing() ? R.drawable.ic_pause : R.drawable.ic_play);
+            C.icon(play, Player.playing() ? R.drawable.ic_pause : R.drawable.ic_play);
             if (!was) {
                 animate().cancel();
                 leaving = false;

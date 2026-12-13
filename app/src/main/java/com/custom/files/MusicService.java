@@ -1,46 +1,22 @@
 package com.custom.files;
 
 import android.app.Notification;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
-import android.graphics.drawable.Icon;
-import android.media.MediaMetadata;
-import android.media.session.MediaSession;
-import android.media.session.PlaybackState;
 import android.os.IBinder;
 
 /** Keeps music playing in the background, with notification, lock-screen and headset controls. */
 public final class MusicService extends Service implements Player.Listener {
     static final String A_TOGGLE = "fmx.toggle", A_NEXT = "fmx.next", A_PREV = "fmx.prev", A_CLOSE = "fmx.close";
     private static final int ID = 7;
-    private MediaSession session;
+    private Session21 session; // null on Android 4.4
     private boolean foreground;
 
     @Override
     public void onCreate() {
         super.onCreate();
-        NotificationManager nm = getSystemService(NotificationManager.class);
-        NotificationChannel ch = new NotificationChannel("music", "נגן מוזיקה", NotificationManager.IMPORTANCE_LOW);
-        ch.setShowBadge(false);
-        nm.createNotificationChannel(ch);
-        session = new MediaSession(this, "fmx");
-        session.setCallback(new MediaSession.Callback() {
-            @Override public void onPlay() { Player.start(); }
-
-            @Override public void onPause() { Player.pause(); }
-
-            @Override public void onSkipToNext() { Player.next(); }
-
-            @Override public void onSkipToPrevious() { Player.prev(); }
-
-            @Override public void onSeekTo(long pos) { Player.seek((int) pos); }
-
-            @Override public void onStop() { Player.stop(); }
-        });
-        session.setActive(true);
+        if (C.SDK >= 21) session = new Session21(this);
         Player.add(this);
     }
 
@@ -60,10 +36,6 @@ public final class MusicService extends Service implements Player.Listener {
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
-    private Notification.Action act(int icon, String title, String a, int code) {
-        return new Notification.Action.Builder(Icon.createWithResource(this, icon), title, action(a, code)).build();
-    }
-
     @Override
     public void changed() {
         if (!Player.active()) {
@@ -73,61 +45,49 @@ public final class MusicService extends Service implements Player.Listener {
             return;
         }
         boolean playing = Player.playing();
-        MediaMetadata.Builder md = new MediaMetadata.Builder()
-                .putString(MediaMetadata.METADATA_KEY_TITLE, Player.title)
-                .putString(MediaMetadata.METADATA_KEY_ARTIST, Player.artist)
-                .putString(MediaMetadata.METADATA_KEY_ALBUM, Player.album)
-                .putLong(MediaMetadata.METADATA_KEY_DURATION, Player.duration());
-        if (Player.art != null) md.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, Player.art);
-        session.setMetadata(md.build());
-        session.setPlaybackState(new PlaybackState.Builder()
-                .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE
-                        | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS
-                        | PlaybackState.ACTION_SEEK_TO | PlaybackState.ACTION_STOP)
-                .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, Player.position(),
-                        playing ? Player.speed : 0f)
-                .build());
+        if (session != null) session.update(playing);
 
         Intent open = new Intent(this, MainActivity.class).putExtra(MainActivity.EXTRA_MUSIC, true)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        Notification.Builder b = new Notification.Builder(this, "music")
-                .setSmallIcon(R.drawable.ic_audio)
+        Notification.Builder b = C.notification(this, "music", "נגן מוזיקה", true)
+                .setSmallIcon(C.small(R.drawable.ic_audio, R.drawable.nt_audio))
                 .setContentTitle(Player.title)
                 .setContentText(Player.artist.isEmpty() ? Player.album : Player.artist)
                 .setLargeIcon(Player.art)
                 .setContentIntent(PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
                 .setDeleteIntent(action(A_CLOSE, 4))
-                .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setOnlyAlertOnce(true)
                 .setShowWhen(false)
-                .addAction(act(R.drawable.ic_prev, "הקודם", A_PREV, 1))
-                .addAction(act(playing ? R.drawable.ic_pause : R.drawable.ic_play, playing ? "השהה" : "נגן", A_TOGGLE, 2))
-                .addAction(act(R.drawable.ic_next, "הבא", A_NEXT, 3))
-                .addAction(act(R.drawable.ic_close, "סגור", A_CLOSE, 4))
-                .setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken())
-                        .setShowActionsInCompactView(0, 1, 2));
+                .addAction(C.small(R.drawable.ic_prev, R.drawable.nt_prev), "הקודם", action(A_PREV, 1))
+                .addAction(playing ? C.small(R.drawable.ic_pause, R.drawable.nt_pause) : C.small(R.drawable.ic_play, R.drawable.nt_play),
+                        playing ? "השהה" : "נגן", action(A_TOGGLE, 2))
+                .addAction(C.small(R.drawable.ic_next, R.drawable.nt_next), "הבא", action(A_NEXT, 3));
+        if (session != null) { // 4.4 has room for three buttons; there a swipe closes the player
+            b.addAction(R.drawable.ic_close, "סגור", action(A_CLOSE, 4));
+            session.style(b);
+        }
         Notification n = b.build();
         if (playing) {
             try {
                 startForeground(ID, n);
                 foreground = true;
             } catch (Exception e) { // background start not allowed: still show the controls
-                getSystemService(NotificationManager.class).notify(ID, n);
+                C.nm(this).notify(ID, n);
             }
         } else {
             if (foreground) {
                 stopForeground(false); // keep the notification so it can be resumed
                 foreground = false;
             }
-            getSystemService(NotificationManager.class).notify(ID, n);
+            C.nm(this).notify(ID, n);
         }
     }
 
     @Override
     public void onDestroy() {
         Player.remove(this);
-        session.release();
-        getSystemService(NotificationManager.class).cancel(ID);
+        if (session != null) session.release();
+        C.nm(this).cancel(ID);
         super.onDestroy();
     }
 

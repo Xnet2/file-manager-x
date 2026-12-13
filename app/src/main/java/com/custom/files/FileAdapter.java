@@ -24,7 +24,9 @@ final class FileAdapter extends BaseAdapter {
     boolean grid, selecting, trash;
     final int thumbPx = Ui.dp(96);
     /** Tap on the file icon selects instead of opening (like File Manager +). Null = off. */
-    java.util.function.Consumer<FileItem> iconTap;
+    Tap iconTap;
+
+    interface Tap { void accept(FileItem it); }
 
     FileAdapter(MainActivity a) { this.a = a; }
 
@@ -69,18 +71,18 @@ final class FileAdapter extends BaseAdapter {
     private FrameLayout tile(H h, int size, int iconDp, float radius) {
         FrameLayout tile = new FrameLayout(a);
         tile.setBackground(Ui.round(0xFFFFFFFF, radius));
-        tile.setClipToOutline(true);
+        C.clip(tile);
         h.icon = new ImageView(a);
         tile.addView(h.icon, new FrameLayout.LayoutParams(Ui.dp(iconDp), Ui.dp(iconDp), Gravity.CENTER));
         h.folder = new ImageView(a);
-        h.folder.setImageResource(R.drawable.ic_folder_big);
+        C.icon(h.folder, R.drawable.ic_folder_big);
         tile.addView(h.folder, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
         h.thumb = new ImageView(a);
         tile.addView(h.thumb, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
         int bs = Ui.dp(size > 60 ? 26 : 20);
         h.badgeBox = new FrameLayout(a);
         h.badgeBox.setBackground(Ui.round(0xFFFFFFFF, 6));
-        h.badgeBox.setElevation(Ui.dp(1));
+        C.elev(h.badgeBox, Ui.dp(1));
         h.badge = new ImageView(a);
         int bp = Ui.dp(3);
         h.badge.setPadding(bp, bp, bp, bp);
@@ -163,11 +165,11 @@ final class FileAdapter extends BaseAdapter {
         boolean folderArt = it.dir && it.cover == null;
         h.folder.setVisibility(folderArt ? View.VISIBLE : View.GONE);
         h.icon.setVisibility(folderArt ? View.GONE : View.VISIBLE);
-        h.tile.setBackgroundTintList(folderArt ? Ui.csl(0x00FFFFFF) : Fx.SOFT_CSL[it.cover != null ? it.coverKind : k]);
+        C.bgTint(h.tile, folderArt ? Ui.csl(0x00FFFFFF) : Fx.SOFT_CSL[it.cover != null ? it.coverKind : k]);
         if (!folderArt) {
             int ik = it.cover != null ? it.coverKind : k;
-            h.icon.setImageResource(Fx.ICON[ik]);
-            h.icon.setImageTintList(Fx.COLOR_CSL[ik]);
+            C.icon(h.icon, Fx.ICON[ik]);
+            C.tint(h.icon, Fx.COLOR_CSL[ik]);
         }
         // thumbnails: media files, or the cover of a media-folder group
         if (it.cover != null && Thumbs.supports(it.coverKind)) Thumbs.load(a, h.thumb, it.cover, it.coverKind, thumbPx);
@@ -180,8 +182,8 @@ final class FileAdapter extends BaseAdapter {
         int badge = it.cover != null ? R.drawable.ic_folder : it.dir ? Fx.folderBadge(it.name) : 0;
         h.badgeBox.setVisibility(badge != 0 ? View.VISIBLE : View.GONE);
         if (badge != 0) {
-            h.badge.setImageResource(badge);
-            h.badge.setImageTintList(Ui.csl(it.cover != null ? 0xFFE09A2E : Fx.folderBadgeColor(badge)));
+            C.icon(h.badge, badge);
+            C.tint(h.badge, Ui.csl(it.cover != null ? 0xFFE09A2E : Fx.folderBadgeColor(badge)));
         }
         h.check.setVisibility(it.selected ? View.VISIBLE : View.GONE);
         if (iconTap != null && a.prefs.iconSelects) {

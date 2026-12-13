@@ -16,6 +16,7 @@ public final class Provider extends ContentProvider {
     static final String AUTH = Flavor.AUTH;
 
     static Uri uri(File f) {
+        if (C.SDK < 24) return Uri.fromFile(f); // what apps of that time (and the installer) understand
         return new Uri.Builder().scheme("content").authority(AUTH).path("/root" + f.getAbsolutePath()).build();
     }
 

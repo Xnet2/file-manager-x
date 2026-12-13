@@ -53,9 +53,9 @@ final class Ops {
             ProgressBar pb = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
             pb.setMax(1000);
             pb.setIndeterminate(true);
-            pb.setProgressTintList(Ui.csl(Ui.PRIMARY));
-            pb.setIndeterminateTintList(Ui.csl(Ui.PRIMARY));
-            pb.setProgressBackgroundTintList(Ui.csl(Ui.DIVIDER));
+            C.bar(pb, Ui.csl(Ui.PRIMARY));
+            C.spin(pb, Ui.csl(Ui.PRIMARY));
+            C.barBack(pb, Ui.csl(Ui.DIVIDER));
             box.addView(pb, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 10, 0, 0));
             TextView pct = Ui.text(a, "", 12.5f, Ui.TEXT2);
             pct.setTextDirection(TextView.TEXT_DIRECTION_RTL);

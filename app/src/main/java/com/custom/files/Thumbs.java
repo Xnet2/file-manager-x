@@ -85,16 +85,15 @@ final class Thumbs {
 
     private static Bitmap make(Context c, File f, int kind, int px) {
         try {
-            Size sz = new Size(px, px);
             switch (kind) {
                 case Fx.K_IMAGE:
-                    if (Build.VERSION.SDK_INT >= 29) return ThumbnailUtils.createImageThumbnail(f, sz, null);
-                    return decodeSampled(f, px);
+                    if (Build.VERSION.SDK_INT >= 29) return ThumbnailUtils.createImageThumbnail(f, new Size(px, px), null);
+                    return Fx.upright(decodeSampled(f, px), f);
                 case Fx.K_VIDEO:
-                    if (Build.VERSION.SDK_INT >= 29) return ThumbnailUtils.createVideoThumbnail(f, sz, null);
+                    if (Build.VERSION.SDK_INT >= 29) return ThumbnailUtils.createVideoThumbnail(f, new Size(px, px), null);
                     return ThumbnailUtils.createVideoThumbnail(f.getPath(), MediaStore.Images.Thumbnails.MINI_KIND);
                 case Fx.K_AUDIO:
-                    if (Build.VERSION.SDK_INT >= 29) return ThumbnailUtils.createAudioThumbnail(f, sz, null);
+                    if (Build.VERSION.SDK_INT >= 29) return ThumbnailUtils.createAudioThumbnail(f, new Size(px, px), null);
                     MediaMetadataRetriever r = new MediaMetadataRetriever();
                     try {
                         r.setDataSource(f.getPath());

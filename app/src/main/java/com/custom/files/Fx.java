@@ -20,7 +20,6 @@ import java.io.OutputStream;
 import java.nio.channels.FileChannel;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -122,7 +121,7 @@ final class Fx {
             do { v /= k; i++; } while (v >= k && i < 3);
             s = (v >= 100 ? String.format(Locale.US, "%.0f", v) : String.format(Locale.US, "%.1f", v)) + " " + u[i];
         }
-        return "⁦" + s + "⁩"; // isolate the LTR number inside Hebrew text
+        return C.ltr(s); // isolate the LTR number inside Hebrew text
     }
 
     static String num(long n) { return String.format(Locale.US, "%,d", n); }
@@ -224,7 +223,7 @@ final class Fx {
     }
 
     static boolean isLink(File f) {
-        try { return Files.isSymbolicLink(f.toPath()); } catch (Exception e) { return false; }
+        return C.isLink(f);
     }
 
     static long sizeTree(File f, Ops.Op op) {
@@ -331,6 +330,7 @@ final class Fx {
     }
 
     static ZipFile openZip(File zip) throws IOException {
+        if (C.SDK < 24) return new ZipFile(zip); // old versions cannot choose the names' encoding
         try {
             ZipFile zf = new ZipFile(zip, StandardCharsets.UTF_8);
             try {
@@ -523,6 +523,21 @@ final class Fx {
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try { a.startActivity(Intent.createChooser(i, "שיתוף")); }
         catch (Exception e) { a.toast("לא נמצאה אפליקציה לשיתוף"); }
+    }
+
+    /** Old decoders ignore the camera's "turn this picture" note. */
+    static android.graphics.Bitmap upright(android.graphics.Bitmap b, File f) {
+        if (b == null) return null;
+        try {
+            int o = new android.media.ExifInterface(f.getPath()).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1);
+            int deg = o == 3 ? 180 : o == 6 ? 90 : o == 8 ? 270 : 0;
+            if (deg == 0) return b;
+            android.graphics.Matrix m = new android.graphics.Matrix();
+            m.postRotate(deg);
+            return android.graphics.Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true);
+        } catch (Throwable e) {
+            return b;
+        }
     }
 
     static void copyText(Activity a, String s) {

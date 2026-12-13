@@ -157,7 +157,10 @@ final class Zip {
 
     // ------------------------------------------------------------ opening one file
 
-    private static File tempRoot(Context c) { return new File(c.getCacheDir(), "zip"); }
+    private static File tempRoot(Context c) {
+        File d = C.SDK < 24 ? c.getExternalCacheDir() : null; // other apps get a plain path there, see Provider.uri
+        return new File(d != null ? d : c.getCacheDir(), "zip");
+    }
 
     static boolean isTemp(Context c, File f) { return f.getPath().startsWith(tempRoot(c).getPath() + "/"); }
 

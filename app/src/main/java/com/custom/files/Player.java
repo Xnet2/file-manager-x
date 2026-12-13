@@ -6,12 +6,9 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.media.AudioAttributes;
-import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaMetadataRetriever;
 import android.media.MediaPlayer;
-import android.media.PlaybackParams;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -39,8 +36,7 @@ final class Player {
     private static MediaPlayer mp;
     private static boolean prepared, wantPlay;
     private static Context app;
-    private static AudioManager am;
-    private static AudioFocusRequest focus;
+    private static C.Focus focus;
     private static boolean noisyRegistered, pausedByFocus;
     private static final ArrayList<Listener> listeners = new ArrayList<>();
     private static final Random rnd = new Random();
@@ -104,8 +100,7 @@ final class Player {
         wantPlay = autoplay;
         try {
             mp = new MediaPlayer();
-            mp.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
+            C.audioType(mp, false);
             mp.setWakeMode(app, android.os.PowerManager.PARTIAL_WAKE_LOCK);
             mp.setDataSource(f.getPath());
             mp.setOnPreparedListener(p -> {
@@ -244,11 +239,10 @@ final class Player {
     }
 
     private static void applySpeed() {
-        if (mp == null || !prepared) return;
+        if (mp == null || !prepared || !C.SPEED) return;
         try {
             boolean was = mp.isPlaying();
-            PlaybackParams pp = mp.getPlaybackParams();
-            mp.setPlaybackParams(pp.setSpeed(speed));
+            C.speed(mp, speed);
             if (!was) mp.pause(); // setPlaybackParams starts playback
         } catch (Exception ignored) { }
     }
@@ -317,36 +311,29 @@ final class Player {
 
     private static boolean requestFocus() {
         if (app == null) return true;
-        if (am == null) am = (AudioManager) app.getSystemService(Context.AUDIO_SERVICE);
-        if (focus == null) {
-            focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                    .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                    .setWillPauseWhenDucked(false)
-                    .setOnAudioFocusChangeListener(ch -> {
-                        switch (ch) {
-                            case AudioManager.AUDIOFOCUS_LOSS:
-                                pausedByFocus = false;
-                                pause();
-                                break;
-                            case AudioManager.AUDIOFOCUS_LOSS_TRANSIENT:
-                                if (playing()) { pausedByFocus = true; pause(); }
-                                break;
-                            case AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK:
-                                if (mp != null) try { mp.setVolume(0.25f, 0.25f); } catch (Exception ignored) { }
-                                break;
-                            case AudioManager.AUDIOFOCUS_GAIN:
-                                if (mp != null) try { mp.setVolume(1f, 1f); } catch (Exception ignored) { }
-                                if (pausedByFocus) { pausedByFocus = false; start(); }
-                                break;
-                        }
-                    }).build();
-        }
-        return am.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+        if (focus == null) focus = new C.Focus(app, true, ch -> {
+                switch (ch) {
+                    case AudioManager.AUDIOFOCUS_LOSS:
+                        pausedByFocus = false;
+                        pause();
+                        break;
+                    case AudioManager.AUDIOFOCUS_LOSS_TRANSIENT:
+                        if (playing()) { pausedByFocus = true; pause(); }
+                        break;
+                    case AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK:
+                        if (mp != null) try { mp.setVolume(0.25f, 0.25f); } catch (Exception ignored) { }
+                        break;
+                    case AudioManager.AUDIOFOCUS_GAIN:
+                        if (mp != null) try { mp.setVolume(1f, 1f); } catch (Exception ignored) { }
+                        if (pausedByFocus) { pausedByFocus = false; start(); }
+                        break;
+                }
+        });
+        return focus.request();
     }
 
     private static void abandonFocus() {
-        if (am != null && focus != null) am.abandonAudioFocusRequest(focus);
+        if (focus != null) focus.abandon();
     }
 
     static String time(int ms) {

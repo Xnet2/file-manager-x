@@ -1,8 +1,6 @@
 package com.custom.files;
 
 import java.io.File;
-import java.nio.file.Files;
-import java.nio.file.attribute.BasicFileAttributes;
 
 /** One row in a listing. Attributes are read with a single stat() call. */
 final class FileItem {
@@ -20,22 +18,11 @@ final class FileItem {
     FileItem(File f) {
         file = f;
         name = f.getName();
-        boolean d;
-        long s, m;
-        try {
-            BasicFileAttributes at = Files.readAttributes(f.toPath(), BasicFileAttributes.class);
-            d = at.isDirectory();
-            s = at.size();
-            m = at.lastModifiedTime().toMillis();
-        } catch (Exception e) {
-            d = f.isDirectory();
-            s = d ? 0 : f.length();
-            m = f.lastModified();
-        }
-        dir = d;
-        size = d ? 0 : s;
-        modified = m;
-        kind = d ? Fx.K_DIR : Fx.kind(name);
+        long[] st = C.stat(f);
+        dir = st[0] == 1;
+        size = dir ? 0 : st[1];
+        modified = st[2];
+        kind = dir ? Fx.K_DIR : Fx.kind(name);
     }
 
     File cover;                   // media folder groups: first file, used as thumbnail

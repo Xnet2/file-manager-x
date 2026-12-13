@@ -37,7 +37,6 @@ import java.nio.charset.Charset;
 import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -192,7 +191,7 @@ final class Viewers {
             zv = new ZoomView(a);
             addView(zv, new LayoutParams(Ui.MATCH, Ui.MATCH));
             pb = new ProgressBar(a);
-            pb.setIndeterminateTintList(Ui.csl(0xFFFFFFFF));
+            C.spin(pb, Ui.csl(0xFFFFFFFF));
             addView(pb, new LayoutParams(Ui.dp(36), Ui.dp(36), Gravity.CENTER));
             top = overlayBar(a, "", title);
             counter = Ui.text(a, "", 13, 0xCCFFFFFF);
@@ -255,7 +254,7 @@ final class Viewers {
                 while (Math.max(o.outWidth, o.outHeight) / s > maxPx) s *= 2;
                 o.inJustDecodeBounds = false;
                 o.inSampleSize = s;
-                return BitmapFactory.decodeFile(f.getPath(), o);
+                return Fx.upright(BitmapFactory.decodeFile(f.getPath(), o), f);
             } catch (Throwable t) {
                 return null;
             }
@@ -354,7 +353,7 @@ final class Viewers {
             MainActivity.BG.execute(() -> {
                 String text;
                 try {
-                    byte[] data = Files.readAllBytes(f.toPath());
+                    byte[] data = C.readAll(f);
                     text = decode(data);
                 } catch (Exception e) {
                     text = null;
@@ -363,9 +362,10 @@ final class Viewers {
                 MainActivity.H.post(() -> {
                     if (ft == null) { a.toast("לא ניתן לקרוא את הקובץ"); return; }
                     et.setText(ft);
-                    et.setEnabled(f.canWrite());
+                    boolean write = f.canWrite() && !Zip.isTemp(a, f);
+                    et.setEnabled(write);
                     loaded = true;
-                    if (!f.canWrite()) a.toast("קובץ לקריאה בלבד");
+                    if (!write) a.toast("קובץ לקריאה בלבד");
                 });
             });
         }

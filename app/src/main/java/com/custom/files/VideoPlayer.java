@@ -7,11 +7,8 @@ import android.content.res.Configuration;
 import android.graphics.Matrix;
 import android.graphics.SurfaceTexture;
 import android.graphics.drawable.GradientDrawable;
-import android.media.AudioAttributes;
-import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
-import android.media.PlaybackParams;
 import android.media.TimedText;
 import android.view.GestureDetector;
 import android.view.Gravity;
@@ -34,7 +31,6 @@ import java.nio.ByteBuffer;
 import java.nio.charset.Charset;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -59,7 +55,7 @@ final class VideoPlayer extends FrameLayout implements MainActivity.Screen, View
     private float speed = 1f;
     private final SharedPreferences resume;
     private AudioManager am;
-    private AudioFocusRequest focus;
+    private C.Focus focus;
 
     private final FrameLayout controls;
     private final TextView title, counter, pos, dur, subs, speedBtn;
@@ -113,7 +109,7 @@ final class VideoPlayer extends FrameLayout implements MainActivity.Screen, View
         addView(subs, sp);
 
         loading = new ProgressBar(a);
-        loading.setIndeterminateTintList(Ui.csl(0xFFFFFFFF));
+        C.spin(loading, Ui.csl(0xFFFFFFFF));
         addView(loading, new LayoutParams(Ui.dp(44), Ui.dp(44), Gravity.CENTER));
 
         center = Ui.text(a, "", 20, 0xFFFFFFFF, Ui.MEDIUM);
@@ -146,7 +142,7 @@ final class VideoPlayer extends FrameLayout implements MainActivity.Screen, View
         speedBtn.setBackground(Ui.rippleBorderless());
         speedBtn.setOnClickListener(v -> speedSheet());
         speedBtn.setContentDescription("מהירות");
-        top.addView(speedBtn, Ui.lp(Ui.dp(48), Ui.dp(48)));
+        if (C.SPEED) top.addView(speedBtn, Ui.lp(Ui.dp(48), Ui.dp(48)));
         top.addView(Ui.iconBtn(a, R.drawable.ic_aspect, 0xFFFFFFFF, "גודל תמונה", v -> cycleFit()));
         top.addView(Ui.iconBtn(a, R.drawable.ic_rotate, 0xFFFFFFFF, "סיבוב", v -> rotate()));
         top.addView(Ui.iconBtn(a, R.drawable.ic_more, 0xFFFFFFFF, "עוד", v -> more()));
@@ -179,10 +175,10 @@ final class VideoPlayer extends FrameLayout implements MainActivity.Screen, View
         pos = Ui.text(a, "0:00", 13, 0xFFFFFFFF, Ui.MEDIUM);
         row.addView(pos);
         seek = new SeekBar(a);
-        seek.setProgressTintList(Ui.csl(Ui.AMBER));
-        seek.setProgressBackgroundTintList(Ui.csl(0x80FFFFFF));
+        C.bar(seek, Ui.csl(Ui.AMBER));
+        C.barBack(seek, Ui.csl(0x80FFFFFF));
         seek.setThumb(seekThumb());
-        seek.setSplitTrack(false);
+        if (C.SDK >= 21) seek.setSplitTrack(false);
         seek.setPadding(Ui.dp(16), Ui.dp(14), Ui.dp(16), Ui.dp(14)); // tall touch area: easy to grab
         if (android.os.Build.VERSION.SDK_INT >= 29) { seek.setMinHeight(Ui.dp(5)); seek.setMaxHeight(Ui.dp(5)); }
         row.addView(seek, Ui.lp(0, Ui.dp(52), 1));
@@ -266,8 +262,7 @@ final class VideoPlayer extends FrameLayout implements MainActivity.Screen, View
         if (Player.playing()) Player.pause();
         try {
             mp = new MediaPlayer();
-            mp.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build());
+            C.audioType(mp, true);
             mp.setSurface(surface);
             mp.setDataSource(f.getPath());
             mp.setOnVideoSizeChangedListener((p, w, h) -> {
@@ -283,7 +278,7 @@ final class VideoPlayer extends FrameLayout implements MainActivity.Screen, View
                     flash("הבא: " + list.get(idx + 1).getName());
                     go(idx + 1);
                 } else {
-                    play.setImageResource(R.drawable.ic_play);
+                    C.icon(play, R.drawable.ic_play);
                     showControls(true);
                 }
             });
@@ -335,13 +330,13 @@ final class VideoPlayer extends FrameLayout implements MainActivity.Screen, View
         if (!prepared) return;
         requestAudio();
         mp.start();
-        play.setImageResource(R.drawable.ic_pause);
+        C.icon(play, R.drawable.ic_pause);
         scheduleHide();
     }
 
     private void pause() {
         if (prepared && mp.isPlaying()) mp.pause();
-        play.setImageResource(R.drawable.ic_play);
+        C.icon(play, R.drawable.ic_play);
         savePosition();
         MainActivity.H.removeCallbacks(autoHide);
     }
@@ -391,7 +386,7 @@ final class VideoPlayer extends FrameLayout implements MainActivity.Screen, View
         if (seekBusy) { pendingSeek = ms; return; }
         seekBusy = true;
         try {
-            mp.seekTo(Math.max(0, ms), MediaPlayer.SEEK_CLOSEST_SYNC);
+            C.seek(mp, Math.max(0, ms));
         } catch (Exception e) {
             seekBusy = false;
             return;
@@ -439,11 +434,10 @@ final class VideoPlayer extends FrameLayout implements MainActivity.Screen, View
     }
 
     private void applySpeed() {
-        if (!prepared) return;
+        if (!prepared || !C.SPEED) return;
         try {
             boolean was = mp.isPlaying();
-            PlaybackParams pp = mp.getPlaybackParams();
-            mp.setPlaybackParams(pp.setSpeed(speed));
+            C.speed(mp, speed);
             if (!was) mp.pause();
         } catch (Exception ignored) { }
         speedBtn.setText(Music.fmtSpeed(speed));
@@ -451,11 +445,10 @@ final class VideoPlayer extends FrameLayout implements MainActivity.Screen, View
 
     private void requestAudio() {
         if (am == null) am = (AudioManager) a.getSystemService(Context.AUDIO_SERVICE);
-        if (focus == null) focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                .setOnAudioFocusChangeListener(ch -> {
-                    if (ch == AudioManager.AUDIOFOCUS_LOSS || ch == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) post(this::pause);
-                }).build();
-        am.requestAudioFocus(focus);
+        if (focus == null) focus = new C.Focus(a, false, ch -> {
+            if (ch == AudioManager.AUDIOFOCUS_LOSS || ch == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) post(this::pause);
+        });
+        focus.request();
     }
 
     // ------------------------------------------------------------ picture size
@@ -510,13 +503,13 @@ final class VideoPlayer extends FrameLayout implements MainActivity.Screen, View
             }
         } catch (Exception ignored) { }
         subsBtn.setVisibility(hasSubs ? VISIBLE : GONE);
-        subsBtn.setImageTintList(Ui.csl(subsOn ? 0xFFFFFFFF : 0x66FFFFFF));
+        C.tint(subsBtn, Ui.csl(subsOn ? 0xFFFFFFFF : 0x66FFFFFF));
     }
 
     /** Hebrew .srt files are often windows-1255; MediaPlayer wants UTF-8. */
     private File toUtf8(File srt) {
         try {
-            byte[] data = Files.readAllBytes(srt.toPath());
+            byte[] data = C.readAll(srt);
             try {
                 StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(data));
                 return srt;
@@ -541,7 +534,7 @@ final class VideoPlayer extends FrameLayout implements MainActivity.Screen, View
     private void toggleSubs() {
         subsOn = !subsOn;
         if (!subsOn) subs.setVisibility(GONE);
-        subsBtn.setImageTintList(Ui.csl(subsOn ? 0xFFFFFFFF : 0x66FFFFFF));
+        C.tint(subsBtn, Ui.csl(subsOn ? 0xFFFFFFFF : 0x66FFFFFF));
         flash(subsOn ? "כתוביות מופעלות" : "כתוביות כבויות");
     }
 
@@ -650,7 +643,7 @@ final class VideoPlayer extends FrameLayout implements MainActivity.Screen, View
             }
 
             @Override public void onLongPress(MotionEvent e) {
-                if (locked || !playing() || gMode != G_NONE) return;
+                if (!C.SPEED || locked || !playing() || gMode != G_NONE) return;
                 boosted = true;
                 float old = speed;
                 speed = 2f;
@@ -769,7 +762,7 @@ final class VideoPlayer extends FrameLayout implements MainActivity.Screen, View
         releasePlayer();
         MainActivity.H.removeCallbacks(tick);
         MainActivity.H.removeCallbacks(autoHide);
-        if (am != null && focus != null) am.abandonAudioFocusRequest(focus);
+        if (focus != null) focus.abandon();
         WindowManager.LayoutParams lp = a.getWindow().getAttributes();
         lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
         a.getWindow().setAttributes(lp);

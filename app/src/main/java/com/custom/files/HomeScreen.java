@@ -56,7 +56,7 @@ final class HomeScreen extends LinearLayout implements MainActivity.Screen {
         favSection.addView(fh, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 10, 18, 10, 10));
         favBox = Ui.vbox(a);
         favBox.setBackground(Ui.round(Ui.SURFACE, 20));
-        favBox.setClipToOutline(true);
+        C.clip(favBox);
         favSection.addView(favBox, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 6, 0, 6, 0));
         col.addView(favSection);
 
@@ -83,7 +83,7 @@ final class HomeScreen extends LinearLayout implements MainActivity.Screen {
         LinearLayout c = Ui.vbox(a);
         c.setGravity(Gravity.CENTER_HORIZONTAL);
         c.setBackground(Ui.ripple(Ui.SURFACE, 20));
-        c.setElevation(Ui.dp(1));
+        C.elev(c, Ui.dp(1));
         Ui.pad(c, 6, 16, 6, 12);
         FrameLayout circ = new FrameLayout(a);
         circ.setBackground(Ui.round(t.soft, 20));

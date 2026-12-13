@@ -3,17 +3,12 @@ package com.custom.files;
 import android.Manifest;
 import android.app.Activity;
 import android.app.Notification;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
-import android.content.pm.ShortcutInfo;
-import android.content.pm.ShortcutManager;
-import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -83,7 +78,6 @@ public class MainActivity extends Activity {
         if (b == null) clip.clear();
         if (b == null && !Player.active()) BG.execute(() -> Zip.clearTemp(getApplicationContext()));
         Window w = getWindow();
-        w.setNavigationBarColor(Ui.SURFACE);
         // Hebrew first: the whole UI is right-to-left regardless of the device language
         w.getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         setBars(Ui.SURFACE, true);
@@ -209,7 +203,7 @@ public class MainActivity extends Activity {
 
     boolean hasPerm() {
         if (Build.VERSION.SDK_INT >= 30) return Environment.isExternalStorageManager();
-        return checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+        return C.SDK < 23 || checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
     }
 
     void requestPerm() {
@@ -346,11 +340,14 @@ public class MainActivity extends Activity {
     /** Status bar color; light = dark icons on a light bar. */
     void setBars(int color, boolean light) {
         Window w = getWindow();
-        w.setStatusBarColor(color);
-        int flags = light && !Ui.dark ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : 0;
+        // below Android 6 the status bar icons are always white, below 8.1 the same goes for the bottom bar
+        if (C.SDK >= 21) {
+            w.setStatusBarColor(C.SDK < 23 && light && !Ui.dark ? 0xFF6B7280 : color);
+            w.setNavigationBarColor(light && (Ui.dark || C.SDK >= 27) ? Ui.SURFACE : 0xFF000000);
+        }
+        int flags = C.SDK >= 23 && light && !Ui.dark ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : 0;
         if (Build.VERSION.SDK_INT >= 27 && !Ui.dark) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
         w.getDecorView().setSystemUiVisibility(flags);
-        w.setNavigationBarColor(light ? Ui.SURFACE : 0xFF000000);
     }
 
     void setClip(List<File> files, boolean cut) {
@@ -385,19 +382,16 @@ public class MainActivity extends Activity {
 
     /** Pin a launcher shortcut that opens a folder. */
     void addShortcut(File dir) {
-        ShortcutManager sm = getSystemService(ShortcutManager.class);
-        if (sm == null || !sm.isRequestPinShortcutSupported()) { toast("מסך הבית אינו תומך בקיצורי דרך"); return; }
         Intent i = new Intent(this, MainActivity.class);
         i.setAction(Intent.ACTION_VIEW);
         i.putExtra(EXTRA_PATH, dir.getAbsolutePath());
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         String label = dir.getName().isEmpty() ? "קבצים" : dir.getName();
-        ShortcutInfo si = new ShortcutInfo.Builder(this, "dir:" + dir.getAbsolutePath())
-                .setShortLabel(label)
-                .setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))
-                .setIntent(i)
-                .build();
-        try { sm.requestPinShortcut(si, null); } catch (Exception e) { toast("לא ניתן להוסיף קיצור דרך"); }
+        try {
+            if (!C.shortcut(this, "dir:" + dir.getAbsolutePath(), label, i)) toast("מסך הבית אינו תומך בקיצורי דרך");
+        } catch (Exception e) {
+            toast("לא ניתן להוסיף קיצור דרך");
+        }
     }
 
     /** "Storage full" notification when a volume is over 96%. */
@@ -410,18 +404,15 @@ public class MainActivity extends Activity {
                 requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 2);
                 return;
             }
-            NotificationManager nm = getSystemService(NotificationManager.class);
-            if (nm == null) return;
-            nm.createNotificationChannel(new NotificationChannel("storage", "אחסון מלא", NotificationManager.IMPORTANCE_DEFAULT));
             PendingIntent pi = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-            Notification n = new Notification.Builder(this, "storage")
-                    .setSmallIcon(R.drawable.ic_pie)
+            Notification n = C.notification(this, "storage", "אחסון מלא", false)
+                    .setSmallIcon(C.small(R.drawable.ic_pie, R.drawable.nt_pie))
                     .setContentTitle(v.label + " כמעט מלא")
                     .setContentText("נותרו " + Fx.size(v.free) + " פנויים. הקישו לניתוח האחסון.")
                     .setContentIntent(pi)
                     .setAutoCancel(true)
                     .build();
-            nm.notify(1, n);
+            C.nm(this).notify(1, n);
             return;
         }
     }

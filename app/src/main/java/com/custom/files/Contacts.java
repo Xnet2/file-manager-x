@@ -25,8 +25,6 @@ import java.nio.ByteBuffer;
 import java.nio.charset.Charset;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -142,14 +140,14 @@ final class Contacts extends LinearLayout implements MainActivity.Screen {
         empty.setVisibility(GONE);
         content.addView(empty, new FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP, Gravity.CENTER));
         progress = new ProgressBar(a);
-        progress.setIndeterminateTintList(Ui.csl(Ui.PRIMARY));
+        C.spin(progress, Ui.csl(Ui.PRIMARY));
         content.addView(progress, new FrameLayout.LayoutParams(Ui.dp(40), Ui.dp(40), Gravity.CENTER));
         addView(content, Ui.lp(Ui.MATCH, 0, 1));
 
         MainActivity.BG.execute(() -> {
             Vcf v = null;
             Charset[] used = {StandardCharsets.UTF_8};
-            try { v = Vcf.parse(decode(Files.readAllBytes(f.toPath()), used)); } catch (Throwable ignored) { } // also out of memory
+            try { v = Vcf.parse(decode(C.readAll(f), used)); } catch (Throwable ignored) { } // also out of memory
             if (v != null) for (Vcf.Card c : v.cards) c.title();
             final Vcf fv = v;
             MainActivity.H.post(() -> {
@@ -230,7 +228,7 @@ final class Contacts extends LinearLayout implements MainActivity.Screen {
                     o.write(text.getBytes(c));
                     o.getFD().sync();
                 }
-                Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                C.replace(tmp, f);
             } finally {
                 tmp.delete();
             }

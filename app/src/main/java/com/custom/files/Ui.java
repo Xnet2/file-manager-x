@@ -9,7 +9,6 @@ import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.RippleDrawable;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -74,7 +73,7 @@ final class Ui {
 
     static void init(Context c) {
         density = c.getResources().getDisplayMetrics().density;
-        MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+        MEDIUM = C.SDK >= 21 ? Typeface.create("sans-serif-medium", Typeface.NORMAL) : Typeface.DEFAULT_BOLD;
         BOLD = Typeface.create("sans-serif", Typeface.BOLD);
     }
 
@@ -111,17 +110,17 @@ final class Ui {
     }
 
     static Drawable ripple(Drawable content, float r) {
-        return new RippleDrawable(csl(0x22D97706), content, round(0xFFFFFFFF, r));
+        return C.ripple(0x22D97706, content, round(0xFFFFFFFF, r));
     }
 
     static Drawable ripple(int color, float r) { return ripple(round(color, r), r); }
 
     static Drawable rippleRect() {
-        return new RippleDrawable(csl(0x1CD97706), null, new ColorDrawable(0xFFFFFFFF));
+        return C.ripple(0x1CD97706, null, new ColorDrawable(0xFFFFFFFF));
     }
 
     static Drawable rippleBorderless() {
-        return new RippleDrawable(csl(TOUCH), null, null);
+        return C.ripple(TOUCH, null, null);
     }
 
     static TextView text(Context c, CharSequence s, float sp, int color) {
@@ -149,8 +148,8 @@ final class Ui {
 
     static ImageView img(Context c, int res, int tint) {
         ImageView v = new ImageView(c);
-        if (res != 0) v.setImageResource(res);
-        v.setImageTintList(csl(tint));
+        if (res != 0) C.icon(v, res);
+        C.tint(v, csl(tint));
         return v;
     }
 
@@ -160,7 +159,7 @@ final class Ui {
         v.setPadding(p, p, p, p);
         v.setBackground(rippleBorderless());
         v.setContentDescription(desc);
-        if (desc != null) v.setTooltipText(desc);
+        if (desc != null && C.SDK >= 26) v.setTooltipText(desc);
         v.setOnClickListener(l);
         v.setLayoutParams(new LinearLayout.LayoutParams(dp(48), dp(48)));
         return v;
@@ -244,7 +243,7 @@ final class Ui {
         LinearLayout bar = hbox(c);
         pad(bar, 4, 0, 4, 0);
         bar.setBackgroundColor(SURFACE);
-        bar.setElevation(dp(2));
+        C.elev(bar, dp(2));
         return bar;
     }
 
@@ -265,7 +264,7 @@ final class Ui {
         if (box != null) {
             box.setClickable(false);
             box.setFocusable(false);
-            box.setButtonTintList(csl(PRIMARY));
+            C.check(box, csl(PRIMARY));
             r.addView(box);
         }
         r.setOnClickListener(l);

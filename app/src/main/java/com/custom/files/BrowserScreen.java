@@ -139,7 +139,7 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
         addView(col, new LayoutParams(Ui.MATCH, Ui.MATCH));
 
         FrameLayout top = new FrameLayout(a);
-        top.setElevation(Ui.dp(2));
+        C.elev(top, Ui.dp(2));
         col.addView(top, Ui.lp(Ui.MATCH, Ui.dp(60)));
         buildBar(top);
         buildSelBar(top);
@@ -153,7 +153,7 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
         buildPasteBar(col);
         actionBar = Ui.hbox(a);
         actionBar.setBackgroundColor(Ui.SURFACE);
-        actionBar.setElevation(Ui.dp(10));
+        C.elev(actionBar, Ui.dp(10));
         col.addView(actionBar, Ui.lp(Ui.MATCH, Ui.dp(66)));
 
         hist.add(first);
@@ -171,7 +171,7 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
 
     private void buildBar(FrameLayout top) {
         bar = Ui.appBar(a);
-        bar.setElevation(0);
+        C.elev(bar, 0);
         leading = Ui.iconBtn(a, R.drawable.ic_back, Ui.TEXT, "חזרה", v -> {
             if (p.navIcon) a.openDrawer();
             else a.onBackPressed();
@@ -206,7 +206,7 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
 
     private void buildSearchBar(FrameLayout top) {
         searchBar = Ui.appBar(a);
-        searchBar.setElevation(0);
+        C.elev(searchBar, 0);
         searchBar.addView(Ui.iconBtn(a, R.drawable.ic_back, Ui.TEXT, "חזרה", v -> {
             if (cur().mode == M_GLOBAL) a.onBackPressed();
             else closeSearch();
@@ -326,7 +326,7 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
         emptyView.setGravity(Gravity.CENTER);
         Ui.pad(emptyView, 32, 0, 32, 80);
         ImageView art = new ImageView(a);
-        art.setImageResource(R.drawable.ic_folder_big);
+        C.icon(art, R.drawable.ic_folder_big);
         art.setAlpha(0.55f);
         emptyView.addView(art, Ui.lp(Ui.dp(96), Ui.dp(96)));
         emptyText = Ui.text(a, "", 15, Ui.TEXT2);
@@ -336,7 +336,7 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
         content.addView(emptyView, new LayoutParams(Ui.MATCH, Ui.MATCH));
 
         progress = new ProgressBar(a);
-        progress.setIndeterminateTintList(Ui.csl(Ui.PRIMARY));
+        C.spin(progress, Ui.csl(Ui.PRIMARY));
         progress.setVisibility(GONE);
         content.addView(progress, new LayoutParams(Ui.dp(40), Ui.dp(40), Gravity.CENTER));
     }
@@ -345,7 +345,7 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
         pasteBar = Ui.hbox(a);
         pasteBar.setBackground(Ui.round(Ui.DARK, 18));
         Ui.pad(pasteBar, 16, 10, 10, 10);
-        pasteBar.setElevation(Ui.dp(6));
+        C.elev(pasteBar, Ui.dp(6));
         pasteBar.addView(Ui.img(a, R.drawable.ic_paste, 0xFFFFFFFF), Ui.lp(Ui.dp(22), Ui.dp(22)));
         LinearLayout t = Ui.vbox(a);
         t.setPaddingRelative(Ui.dp(14), 0, Ui.dp(6), 0);
@@ -405,7 +405,7 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
         bar.setVisibility(!selecting && !showSearch() ? VISIBLE : GONE);
         selBar.setVisibility(selecting ? VISIBLE : GONE);
         searchBar.setVisibility(!selecting && showSearch() ? VISIBLE : GONE);
-        leading.setImageResource(p.navIcon ? R.drawable.ic_menu : R.drawable.ic_back);
+        C.icon(leading, p.navIcon ? R.drawable.ic_menu : R.drawable.ic_back);
         searchGo.setVisibility(dirMode ? VISIBLE : GONE);
         searchEt.setHint(l.mode == M_GLOBAL ? "חיפוש בכל הקבצים" : dirMode ? "סינון בתיקיה זו" : "סינון");
         boolean crumbsOn = l.mode == M_DIR || l.mode == M_CAT || l.mode == M_ZIP;
@@ -796,7 +796,8 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
     /** Drop rows whose files disappeared (cheap alternative to re-querying). */
     private void prune() {
         if (cur().mode == M_ZIP) return; // rows inside an archive are not real files
-        boolean changed = all.removeIf(it -> !it.file.exists());
+        boolean changed = false;
+        for (int i = all.size() - 1; i >= 0; i--) if (!all.get(i).file.exists()) { all.remove(i); changed = true; }
         if (changed) applyFilter();
         else ad.notifyDataSetChanged();
     }
@@ -1072,7 +1073,7 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
                 boolean on = (i == 1) == gridOn[0];
                 segs[i].setBackground(on ? Ui.round(Ui.SURFACE, 11) : null);
                 segs[i].setTextColor(on ? Ui.PRIMARY : Ui.TEXT2);
-                segs[i].setElevation(on ? Ui.dp(1) : 0);
+                C.elev(segs[i], on ? Ui.dp(1) : 0);
             }
         };
         for (int i = 0; i < 2; i++) {
@@ -1186,8 +1187,10 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
 
     // ------------------------------------------------------------ operations
 
+    private String why(String message) { return C.why(a, cur().dir, message); }
+
     private void finishOp(Ops.Op op, Exception err, String ok, String focus) {
-        if (err != null) a.toast(err.getMessage() == null ? "הפעולה נכשלה" : err.getMessage());
+        if (err != null) a.toast(why(err.getMessage() == null ? "הפעולה נכשלה" : err.getMessage()));
         else if (op.cancel) a.toast("הפעולה בוטלה");
         else if (ok != null) a.toast(ok);
         if (selecting) exitSelection();
@@ -1355,7 +1358,7 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
                 File tmp = new File(parent, ".rename_" + System.nanoTime());
                 ok = it.file.renameTo(tmp) && tmp.renameTo(dst);
             } else ok = it.file.renameTo(dst);
-            if (!ok) { a.toast("שינוי השם נכשל"); return; }
+            if (!ok) { a.toast(C.why(a, it.file, "שינוי השם נכשל")); return; }
             Thumbs.forget(it.file);
             if (it.dir && p.isBookmarked(it.file.getPath())) {
                 p.setBookmarked(it.file.getPath(), false);
@@ -1413,7 +1416,7 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
             else if (d.mkdir()) {
                 cur().focus = name;
                 refresh();
-            } else a.toast("לא ניתן ליצור את התיקיה כאן");
+            } else a.toast(why("לא ניתן ליצור את התיקיה כאן"));
         });
     }
 
@@ -1422,7 +1425,7 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
             File f = new File(cur().dir, name);
             boolean ok = false;
             try { ok = !f.exists() && f.createNewFile(); } catch (Exception ignored) { }
-            if (!ok) { a.toast(f.exists() ? "כבר קיים פריט בשם זה" : "לא ניתן ליצור את הקובץ כאן"); return; }
+            if (!ok) { a.toast(f.exists() ? "כבר קיים פריט בשם זה" : why("לא ניתן ליצור את הקובץ כאן")); return; }
             cur().focus = name;
             refresh();
         });

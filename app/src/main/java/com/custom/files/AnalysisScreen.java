@@ -91,7 +91,7 @@ final class AnalysisScreen extends LinearLayout implements MainActivity.Screen {
         subtitle.setText("מחשב…");
         body.removeAllViews();
         ProgressBar pb = new ProgressBar(a);
-        pb.setIndeterminateTintList(Ui.csl(Ui.PRIMARY));
+        C.spin(pb, Ui.csl(Ui.PRIMARY));
         body.addView(pb, Ui.margins(Ui.lp(Ui.dp(40), Ui.dp(40)), 0, 60, 0, 0));
         ((LayoutParams) pb.getLayoutParams()).gravity = Gravity.CENTER_HORIZONTAL;
         final boolean hidden = true; // analysis counts everything
@@ -115,7 +115,7 @@ final class AnalysisScreen extends LinearLayout implements MainActivity.Screen {
             } catch (Ops.Cancelled c) {
                 return;
             }
-            entries.sort((x, y) -> Long.compare(y.size, x.size));
+            java.util.Collections.sort(entries, (x, y) -> Long.compare(y.size, x.size));
             final long tot = total;
             MainActivity.H.post(() -> { if (op == my) show(dir, v, entries, byGroup, tot); });
         });
@@ -138,7 +138,7 @@ final class AnalysisScreen extends LinearLayout implements MainActivity.Screen {
     private LinearLayout card() {
         LinearLayout c = Ui.vbox(a);
         c.setBackground(Ui.round(Ui.SURFACE, 20));
-        c.setClipToOutline(true);
+        C.clip(c);
         return c;
     }
 
@@ -166,7 +166,7 @@ final class AnalysisScreen extends LinearLayout implements MainActivity.Screen {
         // stacked bar by type
         LinearLayout stack = Ui.hbox(a);
         stack.setBackground(Ui.round(Ui.DIVIDER, 6));
-        stack.setClipToOutline(true);
+        C.clip(stack);
         for (int i = 0; i < GROUPS.length; i++) {
             if (byGroup[i] <= 0 || total <= 0) continue;
             View seg = new View(a);
@@ -215,7 +215,7 @@ final class AnalysisScreen extends LinearLayout implements MainActivity.Screen {
         int k = e.dir ? Fx.K_DIR : Fx.kind(e.f.getName());
         if (e.dir) {
             ImageView fi = new ImageView(a);
-            fi.setImageResource(R.drawable.ic_folder_big);
+            C.icon(fi, R.drawable.ic_folder_big);
             tile.addView(fi, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
         } else {
             tile.setBackground(Ui.round(Fx.SOFT[k], 12));

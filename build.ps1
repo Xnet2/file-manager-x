@@ -47,7 +47,7 @@ if ($Variant -eq 'lite') {
 Write-Host '== aapt2'
 Run "$BT\aapt2.exe" @('compile', '--dir', "$SRC\res", '-o', "$OUT\res.zip")
 Run "$BT\aapt2.exe" (@('link', '-I', $AJAR, '--manifest', "$SRC\AndroidManifest.xml",
-    '--min-sdk-version', '26', '--target-sdk-version', '33',
+    '--no-version-vectors', '--min-sdk-version', '19', '--target-sdk-version', '33',
     '--java', "$OUT\gen") + $PKGARGS + @('-o', "$OUT\base.apk", "$OUT\res.zip"))
 
 Write-Host '== javac'
@@ -57,7 +57,7 @@ Run "$JDK\javac.exe" (@('-encoding', 'UTF-8', '-Xlint:-options', '-source', '17'
 
 Write-Host '== d8'
 $classes = @(Get-ChildItem "$OUT\classes" -Recurse -Filter *.class | ForEach-Object { $_.FullName })
-Run "$JDK\java.exe" (@('-cp', "$BT\lib\d8.jar", 'com.android.tools.r8.D8', '--release', '--min-api', '26',
+Run "$JDK\java.exe" (@('-cp', "$BT\lib\d8.jar", 'com.android.tools.r8.D8', '--release', '--min-api', '19',
     '--lib', $AJAR, '--output', "$OUT\dex") + $classes)
 
 Write-Host '== package'

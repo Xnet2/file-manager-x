@@ -29,7 +29,7 @@ final class Drawer extends FrameLayout {
         addView(scrim, new LayoutParams(Ui.MATCH, Ui.MATCH));
         panel = new ScrollView(a);
         panel.setBackgroundColor(Ui.SURFACE);
-        panel.setElevation(Ui.dp(16));
+        C.elev(panel, Ui.dp(16));
         panel.setVerticalScrollBarEnabled(false);
         col = Ui.vbox(a);
         Ui.pad(col, 0, 0, 0, 16);
@@ -169,7 +169,7 @@ final class Drawer extends FrameLayout {
         c.setBackground(Ui.stroke(Ui.SURFACE, Ui.DIVIDER, 16));
         Ui.pad(c, 12, 10, 8, 10);
         ImageView art = new ImageView(a);
-        art.setImageResource(R.drawable.ic_folder_big);
+        C.icon(art, R.drawable.ic_folder_big);
         c.addView(art, Ui.lp(Ui.dp(34), Ui.dp(34)));
         LinearLayout t = Ui.vbox(a);
         t.setPaddingRelative(Ui.dp(12), 0, Ui.dp(6), 0);
