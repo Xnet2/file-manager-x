@@ -46,7 +46,11 @@ final class Dialogs {
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         content.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); // dialogs don't inherit the activity's direction
         content.setBackground(bottom ? Ui.topRound(Ui.SURFACE, 24) : Ui.round(Ui.SURFACE, 24));
-        d.setContentView(content);
+        if (bottom) {
+            SheetFrame frame = new SheetFrame(c, d, content); // swipe down to close
+            frame.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            d.setContentView(frame);
+        } else d.setContentView(content);
         Window w = d.getWindow();
         if (w != null) {
             w.setBackgroundDrawable(new ColorDrawable(0));
@@ -72,7 +76,7 @@ final class Dialogs {
         LinearLayout box = Ui.vbox(a);
         Ui.pad(box, 0, 10, 0, 10);
         View handle = new View(a);
-        handle.setBackground(Ui.round(0xFFD5DBE3, 3));
+        handle.setBackground(Ui.round(Ui.HANDLE, 3));
         LinearLayout.LayoutParams hp = Ui.lp(Ui.dp(40), Ui.dp(4));
         hp.gravity = Gravity.CENTER_HORIZONTAL;
         hp.bottomMargin = Ui.dp(8);
@@ -135,7 +139,7 @@ final class Dialogs {
         et.setSingleLine(true);
         et.setTextSize(16);
         et.setTextColor(Ui.TEXT);
-        et.setBackground(Ui.stroke(0xFFF8FAFC, 0xFFCBD5E1, 12));
+        et.setBackground(Ui.stroke(Ui.FIELD, Ui.FIELD_LINE, 12));
         Ui.pad(et, 14, 12, 14, 12);
         et.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
         et.setImeOptions(EditorInfo.IME_ACTION_DONE);

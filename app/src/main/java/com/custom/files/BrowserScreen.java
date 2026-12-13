@@ -34,7 +34,7 @@ import java.util.Locale;
  * so "back" returns exactly where you were, including the scroll position.
  */
 final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
-    static final int M_DIR = 0, M_CAT = 1, M_DEEP = 2, M_GLOBAL = 3, M_TRASH = 4;
+    static final int M_DIR = 0, M_CAT = 1, M_DEEP = 2, M_GLOBAL = 3, M_TRASH = 4, M_ZIP = 5;
     static final int P_REPLACE = 0, P_KEEP = 1, P_SKIP = 2;
 
     static final class Loc {
@@ -46,6 +46,8 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
         int pos, top;
         boolean customSort;
         String focus;
+        String zipPath = "";   // M_ZIP: folder inside the archive `dir`
+        File out;              // M_ZIP: real folder that extracted files go to
     }
 
     private final MainActivity a;
@@ -102,6 +104,18 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
         l.mode = M_GLOBAL;
         return new BrowserScreen(a, l);
     }
+
+    private static Loc zipLoc(File zip, String path, File out) {
+        Loc l = new Loc();
+        l.mode = M_ZIP;
+        l.dir = zip;
+        l.zipPath = path;
+        l.out = out;
+        return l;
+    }
+
+    /** The open folder, or null when this is not a plain folder (category, search, archive …). */
+    File currentDir() { return cur().mode == M_DIR ? cur().dir : null; }
 
     private static Loc dirLoc(File d) {
         Loc l = new Loc();
@@ -354,6 +368,11 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
         if (cur().mode == M_TRASH) {
             action(R.drawable.ic_restore, "שחזר", true, () -> restore(selected()));
             action(R.drawable.ic_delete, "מחק לצמיתות", true, () -> deleteForever(selected()));
+        } else if (cur().mode == M_ZIP) {
+            action(R.drawable.ic_archive, "חלץ", true, () -> extractRows(selected()));
+            action(R.drawable.ic_open, "פתח באמצעות", selCount == 1 && !selected().get(0).dir, () -> {
+                if (selCount == 1 && !selected().get(0).dir) openZipRow(selected().get(0), true);
+            });
         } else {
             action(R.drawable.ic_copy, "העתק", true, () -> toClip(selected(), false));
             action(R.drawable.ic_cut, "העבר", true, () -> toClip(selected(), true));
@@ -389,7 +408,7 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
         leading.setImageResource(p.navIcon ? R.drawable.ic_menu : R.drawable.ic_back);
         searchGo.setVisibility(dirMode ? VISIBLE : GONE);
         searchEt.setHint(l.mode == M_GLOBAL ? "חיפוש בכל הקבצים" : dirMode ? "סינון בתיקיה זו" : "סינון");
-        boolean crumbsOn = l.mode == M_DIR || l.mode == M_CAT;
+        boolean crumbsOn = l.mode == M_DIR || l.mode == M_CAT || l.mode == M_ZIP;
         crumbRow.setVisibility(crumbsOn ? VISIBLE : GONE);
         if (crumbsOn) buildCrumbs();
         title.setText(titleOf(l));
@@ -415,6 +434,7 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
             case M_CAT: return l.dir != null ? l.dir.getName() : Media.TITLES[l.cat];
             case M_DEEP: return "חיפוש: " + l.query;
             case M_TRASH: return "סל מיחזור";
+            case M_ZIP: return l.zipPath.isEmpty() ? l.dir.getName() : new File(l.zipPath).getName();
             default: return "חיפוש";
         }
     }
@@ -454,6 +474,19 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
                 crumbs.addView(crumbChip(0, 0, l.dir.getName(), true, null));
             }
             usageChip.setVisibility(GONE);
+        } else if (l.mode == M_ZIP) {
+            sep();
+            crumbs.addView(crumbChip(R.drawable.ic_archive, Fx.COLOR[Fx.K_ARCHIVE], l.dir.getName(), l.zipPath.isEmpty(),
+                    () -> go(zipLoc(l.dir, "", l.out))));
+            String at = "";
+            for (String s : l.zipPath.split("/")) {
+                if (s.isEmpty()) continue;
+                at = at.isEmpty() ? s : at + "/" + s;
+                final String to = at;
+                sep();
+                crumbs.addView(crumbChip(0, 0, s, at.equals(l.zipPath), () -> go(zipLoc(l.dir, to, l.out))));
+            }
+            usageChip.setVisibility(GONE);
         } else {
             File dir = l.dir;
             Storage.Vol v = Storage.of(a, dir);
@@ -491,6 +524,9 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
             case M_DIR:
                 s = n == 0 ? "תיקיה ריקה" : Fx.items(n);
                 if (!filter.isEmpty()) s += " תואמים";
+                break;
+            case M_ZIP:
+                s = (n == 0 ? "ריקה" : Fx.items(n)) + " · בתוך ארכיון";
                 break;
             case M_TRASH:
                 s = n == 0 ? "ריק" : Fx.items(n) + " · נמחקים אוטומטית אחרי 30 יום";
@@ -591,8 +627,9 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
                         break;
                     case M_GLOBAL: if (!l.query.isEmpty()) items = Media.search(a, l.query, hidden); break;
                     case M_TRASH: items = Trash.items(a); break;
+                    case M_ZIP: items = Zip.list(l.dir, l.zipPath, hidden); break;
                 }
-                if (l.mode == M_DIR || l.customSort || (l.mode == M_CAT && l.groups && l.dir == null))
+                if (l.mode == M_DIR || l.mode == M_ZIP || l.customSort || (l.mode == M_CAT && l.groups && l.dir == null))
                     Collections.sort(items, Fx.comparator(sortBy, asc));
             } catch (Exception e) {
                 err = e.getMessage();
@@ -758,6 +795,7 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
 
     /** Drop rows whose files disappeared (cheap alternative to re-querying). */
     private void prune() {
+        if (cur().mode == M_ZIP) return; // rows inside an archive are not real files
         boolean changed = all.removeIf(it -> !it.file.exists());
         if (changed) applyFilter();
         else ad.notifyDataSetChanged();
@@ -801,6 +839,11 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
         a.hideKeyboard();
         Loc l = cur();
         if (l.mode == M_TRASH) { trashMenu(it); return; }
+        if (l.mode == M_ZIP) {
+            if (it.dir) go(zipLoc(l.dir, it.zipPath, l.out));
+            else openZipRow(it, false);
+            return;
+        }
         if (it.cover != null) { // media folder group
             Loc n = new Loc();
             n.mode = M_CAT;
@@ -893,14 +936,47 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
     }
 
     private void openFile(FileItem it) {
-        if ("zip".equals(Fx.ext(it.name))) {
-            ArrayList<Dialogs.Item> m = new ArrayList<>();
-            m.add(new Dialogs.Item(R.drawable.ic_archive, "חלץ לתיקיה כאן", () -> extract(it.file)));
-            m.add(new Dialogs.Item(R.drawable.ic_open, "פתח באמצעות…", () -> Fx.open(a, it.file, true)));
-            Dialogs.sheet(a, it.name, ad.sub(it), m);
-            return;
-        }
+        if (Zip.is(it.name)) { go(zipLoc(it.file, "", it.file.getParentFile())); return; }
         Fx.open(a, it, ad.items);
+    }
+
+    // ------------------------------------------------------------ inside an archive
+
+    private void openZipRow(FileItem it, boolean chooser) {
+        if (Fx.blocked(a, it.name)) return;
+        Loc l = cur();
+        File tmp = Zip.tempFile(a, l.dir, it.zipPath);
+        Ops.run(a, "פותח…", op -> Zip.toTemp(l.dir, it.zipPath, tmp, op), (op, err) -> {
+            if (op.cancel) return;
+            if (err != null) { a.toast(err.getMessage() == null ? "לא ניתן לפתוח את הקובץ" : err.getMessage()); return; }
+            if (selecting) exitSelection();
+            if (chooser) Fx.open(a, tmp, true);
+            else if (Zip.is(it.name)) go(zipLoc(tmp, "", l.out)); // an archive inside an archive
+            else Fx.open(a, new FileItem(tmp), Collections.singletonList(new FileItem(tmp)));
+        });
+    }
+
+    private void extractRows(List<FileItem> rows) {
+        if (rows.isEmpty()) return;
+        Loc l = cur();
+        if (rows.size() == 1 && rows.get(0).dir) { extractFolder(rows.get(0).zipPath); return; }
+        ArrayList<String> paths = new ArrayList<>();
+        for (FileItem it : rows) paths.add(it.zipPath);
+        extractPaths(l, l.zipPath, paths, Fx.base(l.dir.getName()));
+    }
+
+    /** A whole folder of the archive ("" = all of it), hidden files included. */
+    private void extractFolder(String path) {
+        Loc l = cur();
+        extractPaths(l, path, Collections.singletonList(path), path.isEmpty() ? Fx.base(l.dir.getName()) : new File(path).getName());
+    }
+
+    private void extractPaths(Loc l, String base, List<String> paths, String name) {
+        File dest = Fx.unique(l.out, name);
+        Ops.run(a, "מחלץ…", op -> Zip.extract(l.dir, base, paths, dest, op), (op, err) -> {
+            finishOp(op, err, "חולץ אל \"" + dest.getName() + "\"", null);
+            if (err == null && !op.cancel && cur() == l) go(dirLoc(dest));
+        });
     }
 
     // ------------------------------------------------------------ menus
@@ -951,6 +1027,8 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
         Loc l = cur();
         ArrayList<Dialogs.Item> m = new ArrayList<>();
         if (l.mode == M_DIR) m.add(new Dialogs.Item(R.drawable.ic_add, "חדש", this::newSheet));
+        if (l.mode == M_ZIP && !all.isEmpty())
+            m.add(new Dialogs.Item(R.drawable.ic_archive, l.zipPath.isEmpty() ? "חלץ הכל" : "חלץ את התיקיה הזו", () -> extractFolder(l.zipPath)));
         m.add(new Dialogs.Item(R.drawable.ic_tune, "תצוגה", this::viewDialog));
         if (l.mode == M_DIR) m.add(new Dialogs.Item(R.drawable.ic_pie, "ניתוח", () -> a.push(new AnalysisScreen(a, l.dir))));
         if (l.mode == M_TRASH && !all.isEmpty())

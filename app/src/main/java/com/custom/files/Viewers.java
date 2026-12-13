@@ -199,7 +199,7 @@ final class Viewers {
             counter.setTextDirection(View.TEXT_DIRECTION_RTL);
             top.addView(counter);
             top.addView(Ui.iconBtn(a, R.drawable.ic_share, 0xFFFFFFFF, "שיתוף", v -> Fx.share(a, Collections.singletonList(files.get(idx)))));
-            top.addView(Ui.iconBtn(a, R.drawable.ic_delete, 0xFFFFFFFF, "מחיקה", v -> delete()));
+            if (!Zip.isTemp(a, it.file)) top.addView(Ui.iconBtn(a, R.drawable.ic_delete, 0xFFFFFFFF, "מחיקה", v -> delete()));
             top.addView(Ui.iconBtn(a, R.drawable.ic_open, 0xFFFFFFFF, "פתח באמצעות", v -> Fx.open(a, files.get(idx), true)));
             addView(top, new LayoutParams(Ui.MATCH, Ui.dp(72), Gravity.TOP));
             zv.listener = new ZoomView.Listener() {
@@ -329,6 +329,7 @@ final class Viewers {
             et.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
             et.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY);
             et.setHint("קובץ ריק");
+            et.setHintTextColor(Ui.TEXT3);
             Ui.pad(et, 18, 14, 18, 40);
             et.setEnabled(false);
             sv.addView(et, new ScrollView.LayoutParams(Ui.MATCH, Ui.WRAP));

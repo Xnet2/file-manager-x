@@ -37,25 +37,23 @@ import java.util.zip.ZipOutputStream;
 /** File types, formatting and the actual file operations. */
 final class Fx {
     static final int K_DIR = 0, K_IMAGE = 1, K_VIDEO = 2, K_AUDIO = 3, K_DOC = 4, K_SHEET = 5, K_SLIDE = 6,
-            K_PDF = 7, K_APK = 8, K_ARCHIVE = 9, K_TEXT = 10, K_OTHER = 11;
+            K_PDF = 7, K_APK = 8, K_ARCHIVE = 9, K_TEXT = 10, K_OTHER = 11, K_CONTACT = 12;
     static final int[] ICON = {R.drawable.ic_folder, R.drawable.ic_image, R.drawable.ic_video, R.drawable.ic_audio,
             R.drawable.ic_doc, R.drawable.ic_doc, R.drawable.ic_doc, R.drawable.ic_doc, R.drawable.ic_apk,
-            R.drawable.ic_archive, R.drawable.ic_doc, R.drawable.ic_file};
-    static final int[] COLOR = {0xFFE09A2E, 0xFF8B5CF6, 0xFFEF4444, 0xFFF59E0B, 0xFF2563EB, 0xFF16A34A, 0xFFEA580C,
-            0xFFDC2626, 0xFF22A35A, 0xFFB7791F, 0xFF64748B, 0xFF64748B};
-    static final int[] SOFT = {0xFFFFF1D6, 0xFFF0EAFE, 0xFFFDECEC, 0xFFFEF3DC, 0xFFE4ECFD, 0xFFE2F5E8, 0xFFFDEDE2,
-            0xFFFCE7E7, 0xFFE3F5EA, 0xFFF8EEDA, 0xFFEEF1F5, 0xFFEEF1F5};
+            R.drawable.ic_archive, R.drawable.ic_doc, R.drawable.ic_file, R.drawable.ic_contact};
+    private static final int[] COLOR_LIGHT = {0xFFE09A2E, 0xFF8B5CF6, 0xFFEF4444, 0xFFF59E0B, 0xFF2563EB, 0xFF16A34A, 0xFFEA580C,
+            0xFFDC2626, 0xFF22A35A, 0xFFB7791F, 0xFF64748B, 0xFF64748B, 0xFF0891B2};
+    private static final int[] SOFT_LIGHT = {0xFFFFF1D6, 0xFFF0EAFE, 0xFFFDECEC, 0xFFFEF3DC, 0xFFE4ECFD, 0xFFE2F5E8, 0xFFFDEDE2,
+            0xFFFCE7E7, 0xFFE3F5EA, 0xFFF8EEDA, 0xFFEEF1F5, 0xFFEEF1F5, 0xFFDDF3F8};
+    static final int[] COLOR = new int[COLOR_LIGHT.length], SOFT = new int[COLOR_LIGHT.length];
     static final ColorStateList[] COLOR_CSL = new ColorStateList[COLOR.length], SOFT_CSL = new ColorStateList[SOFT.length];
     static final String[] KIND_NAME = {"תיקיה", "תמונה", "וידאו", "שמע", "מסמך", "גיליון", "מצגת", "PDF",
-            "אפליקציה (APK)", "ארכיון", "טקסט", "קובץ"};
+            "אפליקציה (APK)", "ארכיון", "טקסט", "קובץ", "אנשי קשר"};
 
     private static final HashMap<String, Integer> KIND = new HashMap<>();
 
     static {
-        for (int i = 0; i < COLOR.length; i++) {
-            COLOR_CSL[i] = ColorStateList.valueOf(COLOR[i]);
-            SOFT_CSL[i] = ColorStateList.valueOf(SOFT[i]);
-        }
+        applyTheme();
         reg(K_IMAGE, "jpg jpeg png gif webp bmp heic heif svg ico avif");
         reg(K_VIDEO, "mp4 mkv avi mov webm 3gp m4v wmv flv ts mpg mpeg");
         reg(K_AUDIO, "mp3 wav ogg m4a aac flac opus wma amr mid midi");
@@ -65,7 +63,17 @@ final class Fx {
         reg(K_PDF, "pdf");
         reg(K_APK, "apk apks xapk");
         reg(K_ARCHIVE, "zip rar 7z tar gz tgz bz2 xz jar");
-        reg(K_TEXT, "txt log md json xml html htm js css java py c cpp h ini cfg conf yml yaml srt vcf epub");
+        reg(K_TEXT, "txt log md json xml html htm js css java py c cpp h ini cfg conf yml yaml srt epub");
+        reg(K_CONTACT, "vcf vcard");
+    }
+
+    static void applyTheme() {
+        for (int i = 0; i < COLOR.length; i++) {
+            COLOR[i] = Ui.ink(COLOR_LIGHT[i]);
+            SOFT[i] = Ui.soft(SOFT_LIGHT[i]);
+            COLOR_CSL[i] = ColorStateList.valueOf(COLOR[i]);
+            SOFT_CSL[i] = ColorStateList.valueOf(SOFT[i]);
+        }
     }
 
     private static void reg(int k, String exts) { for (String e : exts.split(" ")) KIND.put(e, k); }
@@ -322,7 +330,7 @@ final class Fx {
         z.closeEntry();
     }
 
-    private static ZipFile openZip(File zip) throws IOException {
+    static ZipFile openZip(File zip) throws IOException {
         try {
             ZipFile zf = new ZipFile(zip, StandardCharsets.UTF_8);
             try {
@@ -331,7 +339,7 @@ final class Fx {
             } catch (IllegalArgumentException bad) {
                 zf.close();
             }
-        } catch (IllegalArgumentException ignored) { }
+        } catch (IllegalArgumentException | java.util.zip.ZipException ignored) { } // newer Android reports bad names this way
         // Archives made on Hebrew Windows store names in the DOS code page
         Charset cs;
         try { cs = Charset.forName("IBM862"); } catch (Exception e) { cs = StandardCharsets.ISO_8859_1; }
@@ -433,6 +441,9 @@ final class Fx {
             case K_AUDIO:
                 if (p.viewAudio) { Music.open(a, it, siblings); return; }
                 break;
+            case K_CONTACT:
+                a.push(new Contacts(a, f));
+                return;
             case K_TEXT:
                 if (p.viewText && !"epub".equals(ext(it.name)) && !"html".equals(ext(it.name)) && !"htm".equals(ext(it.name))) {
                     a.push(new Viewers.Text(a, f));

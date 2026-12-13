@@ -54,6 +54,18 @@ final class FileItem {
         kind = Fx.K_DIR;
     }
 
+    String zipPath;               // a row inside an archive: its path there (`file` is then not a real file)
+
+    FileItem(File zip, String path, boolean dir, long size, long modified) {
+        file = new File(zip, path);
+        name = file.getName();
+        zipPath = path;
+        this.dir = dir;
+        this.size = size;
+        this.modified = modified;
+        kind = dir ? Fx.K_DIR : Fx.kind(name);
+    }
+
     /** From a MediaStore row: no disk access needed. */
     FileItem(File f, long size, long modified) {
         file = f;

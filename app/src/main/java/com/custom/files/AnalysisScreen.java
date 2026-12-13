@@ -36,7 +36,7 @@ final class AnalysisScreen extends LinearLayout implements MainActivity.Screen {
             case Fx.K_IMAGE: return 0;
             case Fx.K_VIDEO: return 1;
             case Fx.K_AUDIO: return 2;
-            case Fx.K_DOC: case Fx.K_SHEET: case Fx.K_SLIDE: case Fx.K_PDF: case Fx.K_TEXT: return 3;
+            case Fx.K_DOC: case Fx.K_SHEET: case Fx.K_SLIDE: case Fx.K_PDF: case Fx.K_TEXT: case Fx.K_CONTACT: return 3;
             case Fx.K_APK: return 4;
             case Fx.K_ARCHIVE: return 5;
             default: return 6;

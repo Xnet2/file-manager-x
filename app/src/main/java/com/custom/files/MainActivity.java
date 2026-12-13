@@ -53,8 +53,8 @@ public class MainActivity extends Activity {
     Drawer drawer;
     Music.Mini mini;
     final ArrayList<View> stack = new ArrayList<>();
-    final ArrayList<File> clip = new ArrayList<>();
-    boolean clipCut;
+    static final ArrayList<File> clip = new ArrayList<>(); // static: survives a theme change
+    static boolean clipCut;
     private boolean permShown, firstResume = true, fullNotified;
     private Toast toast;
     private String pendingPath;
@@ -73,9 +73,15 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle b) {
+        prefs = new Prefs(this);
+        Ui.theme(wantDark());
+        Fx.applyTheme();
+        Media.applyTheme();
+        setTheme(Ui.dark ? R.style.AppDark : R.style.AppLight);
         super.onCreate(b);
         Ui.init(this);
-        prefs = new Prefs(this);
+        if (b == null) clip.clear();
+        if (b == null && !Player.active()) BG.execute(() -> Zip.clearTemp(getApplicationContext()));
         Window w = getWindow();
         w.setNavigationBarColor(Ui.SURFACE);
         // Hebrew first: the whole UI is right-to-left regardless of the device language
@@ -92,7 +98,9 @@ public class MainActivity extends Activity {
         drawer = new Drawer(this);
         host.addView(drawer, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
         setContentView(host);
-        pendingPath = getIntent().getStringExtra(EXTRA_PATH);
+        pendingPath = b == null ? getIntent().getStringExtra(EXTRA_PATH) : null;
+        if (reopenPath != null) pendingPath = reopenPath;
+        reopenPath = null;
         if (hasPerm()) showHome();
         else showPermission();
         IntentFilter f = new IntentFilter();
@@ -101,6 +109,48 @@ public class MainActivity extends Activity {
         f.addAction(Intent.ACTION_MEDIA_REMOVED);
         f.addDataScheme("file");
         try { registerReceiver(mediaReceiver, f); } catch (Exception ignored) { }
+    }
+
+    // ------------------------------------------------------------ theme
+
+    private static boolean reopenSettings, themed;
+    private static String reopenPath;
+
+    private boolean wantDark() {
+        if (prefs.theme != Prefs.SYSTEM) return prefs.theme == Prefs.DARK;
+        int m = getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+        return m == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    /** Picked in settings: rebuild and come back to the settings screen. */
+    void themeChosen() {
+        if (wantDark() == Ui.dark) { // e.g. "system" that is already light: only the buttons change
+            if (top() instanceof SettingsScreen) ((SettingsScreen) top()).rebuild();
+            return;
+        }
+        if (Ops.running > 0) { toast("העיצוב יתחלף בסיום הפעולה"); return; }
+        reopenSettings = true;
+        themed = true;
+        recreate();
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        H.post(this::followTheme);
+    }
+
+    /** The phone switched between light and dark: rebuild, but never under an editor, a player or a running copy. */
+    private void followTheme() {
+        if (permShown || isFinishing() || isDestroyed() || wantDark() == Ui.dark || Ops.running > 0) return;
+        View t = top();
+        if (t instanceof SettingsScreen) reopenSettings = true;
+        else if (t instanceof BrowserScreen) {
+            File d = ((BrowserScreen) t).currentDir();
+            if (d != null) reopenPath = d.getPath();
+        } else if (!(t instanceof HomeScreen)) return;
+        themed = true;
+        recreate();
     }
 
     @Override
@@ -152,6 +202,7 @@ public class MainActivity extends Activity {
         }
         View t = top();
         if (t instanceof Screen) ((Screen) t).onShow();
+        H.post(this::followTheme);
     }
 
     // ------------------------------------------------------------ permission
@@ -219,7 +270,11 @@ public class MainActivity extends Activity {
         stack.clear();
         BG.execute(() -> Trash.purge(getApplicationContext()));
         push(new HomeScreen(this), false);
-        if (getIntent().getBooleanExtra(EXTRA_MUSIC, false)) openMusic();
+        if (reopenSettings) {
+            reopenSettings = false;
+            push(new SettingsScreen(this), false);
+        } else if (!themed && getIntent().getBooleanExtra(EXTRA_MUSIC, false)) openMusic();
+        themed = false;
         if (pendingPath != null) {
             openPath(pendingPath);
             pendingPath = null;
@@ -255,6 +310,7 @@ public class MainActivity extends Activity {
                 .withEndAction(() -> screens.removeView(v)).start();
         if (prev instanceof Screen) ((Screen) prev).onShow();
         if (mini != null) mini.refresh();
+        if (wantDark() != Ui.dark) H.postDelayed(this::followTheme, 250);
     }
 
     void goHome() {
@@ -291,8 +347,8 @@ public class MainActivity extends Activity {
     void setBars(int color, boolean light) {
         Window w = getWindow();
         w.setStatusBarColor(color);
-        int flags = light ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : 0;
-        if (Build.VERSION.SDK_INT >= 27) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        int flags = light && !Ui.dark ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : 0;
+        if (Build.VERSION.SDK_INT >= 27 && !Ui.dark) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
         w.getDecorView().setSystemUiVisibility(flags);
         w.setNavigationBarColor(light ? Ui.SURFACE : 0xFF000000);
     }

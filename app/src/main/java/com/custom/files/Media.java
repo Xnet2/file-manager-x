@@ -15,8 +15,19 @@ final class Media {
     static final String[] TITLES = {"תמונות", "וידאו", "שמע", "מסמכים", "אפליקציות", "ארכיונים", "קבצים חדשים", "קבצים גדולים"};
     static final int[] ICON = {R.drawable.ic_image, R.drawable.ic_video, R.drawable.ic_audio, R.drawable.ic_doc,
             R.drawable.ic_apk, R.drawable.ic_archive, R.drawable.ic_history, R.drawable.ic_data};
-    static final int[] COLOR = {0xFF8B5CF6, 0xFFEF4444, 0xFF0D9488, 0xFF2563EB, 0xFF22A35A, 0xFFB7791F, 0xFF475569, 0xFFDB2777};
-    static final int[] SOFT = {0xFFF1EBFE, 0xFFFDECEC, 0xFFDDF5F1, 0xFFE8EFFD, 0xFFE3F5EA, 0xFFF8EEDA, 0xFFEDF1F6, 0xFFFCE7F3};
+    private static final int[] COLOR_LIGHT = {0xFF8B5CF6, 0xFFEF4444, 0xFF0D9488, 0xFF2563EB, 0xFF22A35A, 0xFFB7791F, 0xFF475569, 0xFFDB2777};
+    private static final int[] SOFT_LIGHT = {0xFFF1EBFE, 0xFFFDECEC, 0xFFDDF5F1, 0xFFE8EFFD, 0xFFE3F5EA, 0xFFF8EEDA, 0xFFEDF1F6, 0xFFFCE7F3};
+
+    static final int[] COLOR = new int[N], SOFT = new int[N];
+
+    static { applyTheme(); }
+
+    static void applyTheme() {
+        for (int i = 0; i < N; i++) {
+            COLOR[i] = Ui.ink(COLOR_LIGHT[i]);
+            SOFT[i] = Ui.soft(SOFT_LIGHT[i]);
+        }
+    }
 
     private static final Uri FILES = MediaStore.Files.getContentUri("external");
 
@@ -37,7 +48,7 @@ final class Media {
             case IMAGES: return "media_type=1";
             case VIDEO: return "media_type=3";
             case AUDIO: return "media_type=2";
-            case DOCS: return like("pdf doc docx xls xlsx ppt pptx txt rtf odt ods odp csv epub");
+            case DOCS: return like("pdf doc docx xls xlsx ppt pptx txt rtf odt ods odp csv epub vcf");
             case APPS: return like("apk apks xapk");
             case ARCHIVES: return like("zip rar 7z tar gz tgz");
             case RECENT: return "mime_type IS NOT NULL AND date_modified>" + (now - 7L * 86400);

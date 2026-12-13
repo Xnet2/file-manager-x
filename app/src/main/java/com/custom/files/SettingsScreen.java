@@ -40,6 +40,11 @@ final class SettingsScreen extends LinearLayout implements MainActivity.Screen {
         build();
     }
 
+    void rebuild() {
+        body.removeAllViews();
+        build();
+    }
+
     @Override public boolean onBack() { return false; }
 
     @Override public void onShow() { a.setBars(Ui.SURFACE, true); }
@@ -76,7 +81,10 @@ final class SettingsScreen extends LinearLayout implements MainActivity.Screen {
     }
 
     private void build() {
-        LinearLayout c = section("רשימת הקבצים");
+        LinearLayout c = section("עיצוב");
+        themeRow(c);
+
+        c = section("רשימת הקבצים");
         check(c, "לחיצה על הסמל בוחרת את הקובץ", "לחיצה על הסמל מסמנת את הקובץ, ולחיצה על השם פותחת אותו", () -> p.iconSelects, v -> p.iconSelects = v);
 
         c = section("אפליקציות ברירת מחדל");
@@ -132,8 +140,31 @@ final class SettingsScreen extends LinearLayout implements MainActivity.Screen {
         check(c, "פתח כ…", null, () -> p.menuOpenAs, v -> p.menuOpenAs = v);
 
         c = section("אודות האפליקציה");
-        link(c, Flavor.NAME, "גרסה 2.4 · פועל ללא אינטרנט", () -> Dialogs.message(a, Flavor.NAME + " 2.4",
-                "מנהל קבצים מהיר ונקי, מותאם לעברית.\n\n• עיון, העתקה, העברה, שינוי שם ומחיקה\n• סל מיחזור עם שחזור\n• דחיסה וחילוץ ZIP\n• חיפוש מהיר, קטגוריות וניתוח אחסון\n• מציג תמונות, נגן וידאו ומוזיקה ועורך טקסט מובנים"));
+        link(c, Flavor.NAME, "גרסה 2.5 · פועל ללא אינטרנט", () -> Dialogs.message(a, Flavor.NAME + " 2.5",
+                "מנהל קבצים מהיר ונקי, מותאם לעברית.\n\n• עיון, העתקה, העברה, שינוי שם ומחיקה\n• סל מיחזור עם שחזור\n• דחיסה, חילוץ ועיון בתוך קובצי ZIP\n• צפייה ועריכה של קובצי אנשי קשר (VCF)\n• חיפוש מהיר, קטגוריות וניתוח אחסון\n• מציג תמונות, נגן וידאו ומוזיקה ועורך טקסט מובנים"));
+    }
+
+    private void themeRow(LinearLayout card) {
+        String[] names = {"בהיר", "כהה", "לפי המערכת"}; // same order as Prefs.LIGHT, DARK, SYSTEM
+        LinearLayout seg = Ui.hbox(a);
+        seg.setBackground(Ui.round(Ui.BG, 14));
+        Ui.pad(seg, 4, 4, 4, 4);
+        for (int i = 0; i < names.length; i++) {
+            final int k = i;
+            boolean on = p.theme == i;
+            TextView t = Ui.text(a, names[i], 14.5f, on ? 0xFFFFFFFF : Ui.TEXT2, Ui.MEDIUM);
+            t.setGravity(android.view.Gravity.CENTER);
+            t.setTextAlignment(TEXT_ALIGNMENT_CENTER);
+            t.setBackground(on ? Ui.round(Ui.PRIMARY, 11) : Ui.ripple(0x00FFFFFF, 11));
+            t.setOnClickListener(v -> {
+                if (p.theme == k) return;
+                p.theme = k;
+                p.save();
+                a.themeChosen();
+            });
+            seg.addView(t, Ui.lp(0, Ui.dp(42), 1));
+        }
+        card.addView(seg, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 14, 14, 14, 14));
     }
 
     private String unitText() { return p.decimalUnits ? "עשרונית (1000)" : "בינארית (1024)"; }

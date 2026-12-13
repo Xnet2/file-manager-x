@@ -20,9 +20,54 @@ import android.widget.TextView;
 
 /** Design tokens and small view factories (the whole UI is built in code, no XML layouts). */
 final class Ui {
-    static final int BG = 0xFFF4F6FA, SURFACE = 0xFFFFFFFF, PRIMARY = 0xFFD97706, PRIMARY_SOFT = 0xFFFFF3DA,
-            TEXT = 0xFF0F172A, TEXT2 = 0xFF64748B, TEXT3 = 0xFF94A3B8, DIVIDER = 0xFFE7EBF1,
-            DANGER = 0xFFDC2626, SELECTED = 0xFFFFEBC2, AMBER = 0xFFF59E0B, DARK = 0xFF1E293B;
+    static final int AMBER = 0xFFF59E0B;
+    /** Theme colors: set by theme() before any view is built. */
+    static int BG, SURFACE, PRIMARY, PRIMARY_SOFT, TEXT, TEXT2, TEXT3, DIVIDER, DANGER, SELECTED, DARK,
+            HANDLE, FIELD, FIELD_LINE, TOUCH, PLAYER_TOP;
+    static boolean dark;
+
+    static { theme(false); }
+
+    static void theme(boolean d) {
+        dark = d;
+        BG = d ? 0xFF121417 : 0xFFF4F6FA;
+        SURFACE = d ? 0xFF1D2025 : 0xFFFFFFFF;
+        PRIMARY = d ? 0xFFE58E12 : 0xFFD97706;
+        PRIMARY_SOFT = d ? 0xFF3A2C12 : 0xFFFFF3DA;
+        TEXT = d ? 0xFFF1F3F5 : 0xFF0F172A;
+        TEXT2 = d ? 0xFFA7AFBA : 0xFF64748B;
+        TEXT3 = d ? 0xFF7B8491 : 0xFF94A3B8;
+        DIVIDER = d ? 0xFF2E333A : 0xFFE7EBF1;
+        DANGER = d ? 0xFFEF5350 : 0xFFDC2626;
+        SELECTED = d ? 0xFF46340F : 0xFFFFEBC2;
+        DARK = d ? 0xFF334155 : 0xFF1E293B;
+        HANDLE = d ? 0xFF4A515C : 0xFFD5DBE3;
+        FIELD = d ? 0xFF15181C : 0xFFF8FAFC;
+        FIELD_LINE = d ? 0xFF434A55 : 0xFFCBD5E1;
+        TOUCH = d ? 0x33FFFFFF : 0x1F0F172A;
+        PLAYER_TOP = d ? 0xFF33270F : 0xFFFFF1D0;
+    }
+
+    /** Pale tile background → its dark-theme counterpart (same hue). */
+    static int soft(int light) {
+        if (!dark) return light;
+        float[] h = new float[3];
+        android.graphics.Color.colorToHSV(light, h);
+        h[1] = Math.min(0.5f, h[1] * 4);
+        h[2] = 0.25f;
+        return android.graphics.Color.HSVToColor(h);
+    }
+
+    /** Icon color → bright enough to read on the dark theme. */
+    static int ink(int c) {
+        if (!dark) return c;
+        float[] h = new float[3];
+        android.graphics.Color.colorToHSV(c, h);
+        h[1] *= 0.75f;
+        h[2] = Math.max(h[2], 0.85f);
+        return android.graphics.Color.HSVToColor(h);
+    }
+
     static final int MATCH = -1, WRAP = -2;
     static float density = 1;
     static Typeface MEDIUM = Typeface.DEFAULT, BOLD = Typeface.DEFAULT_BOLD, REGULAR = Typeface.DEFAULT;
@@ -76,7 +121,7 @@ final class Ui {
     }
 
     static Drawable rippleBorderless() {
-        return new RippleDrawable(csl(0x1F0F172A), null, null);
+        return new RippleDrawable(csl(TOUCH), null, null);
     }
 
     static TextView text(Context c, CharSequence s, float sp, int color) {

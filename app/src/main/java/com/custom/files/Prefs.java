@@ -17,6 +17,8 @@ final class Prefs {
     // notifications / bin / advanced
     boolean notifyFull, trashDefault, confirmDelete, navIcon, usb, history, systemStorage;
     boolean decimalUnits;
+    static final int LIGHT = 0, DARK = 1, SYSTEM = 2;
+    int theme;
     boolean iconSelects;  // tap on a file icon selects it (like File Manager +)
     // advanced menu items
     boolean menuBookmark, menuShortcut, menuHide, menuOpenAs;
@@ -41,6 +43,7 @@ final class Prefs {
         systemStorage = sp.getBoolean("systemStorage", false);
         decimalUnits = sp.getBoolean("decimalUnits", false);
         iconSelects = sp.getBoolean("iconSelects", true);
+        theme = sp.getInt("theme", LIGHT);
         menuBookmark = sp.getBoolean("menuBookmark", true);
         menuShortcut = sp.getBoolean("menuShortcut", true);
         menuHide = sp.getBoolean("menuHide", false);
@@ -57,7 +60,7 @@ final class Prefs {
                 .putBoolean("notifyFull", notifyFull).putBoolean("trashDefault", trashDefault)
                 .putBoolean("confirmDelete", confirmDelete).putBoolean("navIcon", navIcon)
                 .putBoolean("usb", usb).putBoolean("history", history)
-                .putBoolean("systemStorage", systemStorage).putBoolean("decimalUnits", decimalUnits).putBoolean("iconSelects", iconSelects)
+                .putBoolean("systemStorage", systemStorage).putBoolean("decimalUnits", decimalUnits).putBoolean("iconSelects", iconSelects).putInt("theme", theme)
                 .putBoolean("menuBookmark", menuBookmark).putBoolean("menuShortcut", menuShortcut)
                 .putBoolean("menuHide", menuHide).putBoolean("menuOpenAs", menuOpenAs)
                 .apply();

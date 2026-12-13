@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">מנהל הקבצים X</string>
 
-    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="AppLight" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:colorPrimary">#FFD97706</item>
         <item name="android:colorPrimaryDark">#FFF4F6FA</item>
         <item name="android:colorAccent">#FFD97706</item>
@@ -14,5 +14,20 @@
         <item name="android:textColorHighlight">#55F59E0B</item>
     </style>
 
+    <style name="AppDark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">#FFE58E12</item>
+        <item name="android:colorPrimaryDark">#FF121417</item>
+        <item name="android:colorAccent">#FFE58E12</item>
+        <item name="android:colorControlActivated">#FFE58E12</item>
+        <item name="android:windowBackground">@color/bg_dark</item>
+        <item name="android:statusBarColor">#FF121417</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:navigationBarColor">#FF1D2025</item>
+        <item name="android:textColorHighlight">#55F59E0B</item>
+    </style>
+
+    <style name="AppTheme" parent="AppLight" />
+
     <color name="bg">#FFF4F6FA</color>
+    <color name="bg_dark">#FF121417</color>
 </resources>

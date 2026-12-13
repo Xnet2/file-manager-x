@@ -36,6 +36,9 @@ final class Ops {
 
     interface Done { void done(Op op, Exception err); }
 
+    /** Operations in progress (the screen must not be rebuilt under them). */
+    static int running;
+
     static void run(MainActivity a, String title, Task task, Done done) {
         final Op op = new Op();
         final boolean[] finished = {false};
@@ -82,6 +85,7 @@ final class Ops {
                 }
             }.run();
         };
+        running++;
         MainActivity.H.postDelayed(show, 300);
         MainActivity.BG.execute(() -> {
             Exception err = null;
@@ -102,6 +106,7 @@ final class Ops {
             final Exception fe = err;
             MainActivity.H.post(() -> {
                 finished[0] = true;
+                running--;
                 MainActivity.H.removeCallbacks(show);
                 if (dlg[0] != null) try { dlg[0].dismiss(); } catch (Exception ignored) { }
                 if (done != null) done.done(op, fe);

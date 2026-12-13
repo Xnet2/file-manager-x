@@ -48,6 +48,7 @@ final class DrawerHost extends FrameLayout {
         if (a.drawer.open) return true; // close from anywhere
         View t = a.top();
         if (!(t instanceof HomeScreen) && !(t instanceof BrowserScreen)) return false;
+        if (a.mini.getVisibility() == VISIBLE && e.getY() >= a.mini.getTop()) return false; // swiping it closes the player
         return e.getX() >= getWidth() - edge() && !scrollsSideways(this, e.getRawX(), e.getRawY());
     }
 

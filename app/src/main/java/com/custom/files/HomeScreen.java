@@ -137,8 +137,8 @@ final class HomeScreen extends LinearLayout implements MainActivity.Screen {
         for (Storage.Vol v : vols) {
             Tile t = new Tile();
             t.icon = v.primary ? R.drawable.ic_phone : R.drawable.ic_sd;
-            t.color = v.primary ? 0xFF475569 : 0xFF4F46E5;
-            t.soft = v.primary ? 0xFFEDF1F6 : 0xFFEEF0FE;
+            t.color = Ui.ink(v.primary ? 0xFF475569 : 0xFF4F46E5);
+            t.soft = Ui.soft(v.primary ? 0xFFEDF1F6 : 0xFFEEF0FE);
             t.title = v.label;
             if (v.total > 0) {
                 t.sub = Fx.size(v.total - v.free) + " / " + Fx.size(v.total);
@@ -150,8 +150,8 @@ final class HomeScreen extends LinearLayout implements MainActivity.Screen {
         if (a.prefs.systemStorage) {
             Tile t = new Tile();
             t.icon = R.drawable.ic_system;
-            t.color = 0xFF334155;
-            t.soft = 0xFFEDF1F6;
+            t.color = Ui.ink(0xFF334155);
+            t.soft = Ui.soft(0xFFEDF1F6);
             t.title = "אחסון מערכת";
             t.sub = "/";
             t.click = () -> a.push(BrowserScreen.dir(a, new File("/")));
@@ -159,8 +159,8 @@ final class HomeScreen extends LinearLayout implements MainActivity.Screen {
         }
         Tile d = new Tile();
         d.icon = R.drawable.ic_download;
-        d.color = 0xFF0EA5E9;
-        d.soft = 0xFFE0F2FB;
+        d.color = Ui.ink(0xFF0EA5E9);
+        d.soft = Ui.soft(0xFFE0F2FB);
         d.title = "הורדות";
         if (dl != null && dl[0] >= 0) d.sub = Fx.size(dl[1]) + " (" + Fx.num(dl[0]) + ")";
         File dlDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
@@ -170,16 +170,16 @@ final class HomeScreen extends LinearLayout implements MainActivity.Screen {
         for (int c : order) if (!(Flavor.NO_VIDEO && c == Media.VIDEO)) tiles.add(catTile(c, cats == null ? null : cats[c]));
         Tile tr = new Tile();
         tr.icon = R.drawable.ic_delete;
-        tr.color = 0xFF64748B;
-        tr.soft = 0xFFEDF1F6;
+        tr.color = Ui.ink(0xFF64748B);
+        tr.soft = Ui.soft(0xFFEDF1F6);
         tr.title = "סל מיחזור";
         tr.sub = trash < 0 ? " " : trash == 0 ? "ריק" : Fx.items(trash);
         tr.click = () -> a.push(BrowserScreen.trash(a));
         tiles.add(tr);
         Tile an = new Tile();
         an.icon = R.drawable.ic_pie;
-        an.color = 0xFFDB2777;
-        an.soft = 0xFFFCE7F3;
+        an.color = Ui.ink(0xFFDB2777);
+        an.soft = Ui.soft(0xFFFCE7F3);
         an.title = "ניתוח אחסון";
         an.sub = "מה תופס מקום";
         an.click = () -> a.push(new AnalysisScreen(a, Storage.primaryRoot(a)));
@@ -217,7 +217,7 @@ final class HomeScreen extends LinearLayout implements MainActivity.Screen {
         });
     }
 
-    private void refreshFavs() {
+    void refreshFavs() {
         ArrayList<String> bm = a.prefs.bookmarks();
         favSection.setVisibility(bm.isEmpty() ? GONE : VISIBLE);
         favBox.removeAllViews();
@@ -229,7 +229,7 @@ final class HomeScreen extends LinearLayout implements MainActivity.Screen {
             Ui.pad(r, 14, 10, 10, 10);
             r.setBackground(Ui.rippleRect());
             FrameLayout tile = new FrameLayout(a);
-            tile.setBackground(Ui.round(0xFFFEF3DC, 12));
+            tile.setBackground(Ui.round(Ui.soft(0xFFFEF3DC), 12));
             tile.addView(Ui.img(a, R.drawable.ic_star, Ui.AMBER), new FrameLayout.LayoutParams(Ui.dp(22), Ui.dp(22), Gravity.CENTER));
             r.addView(tile, Ui.lp(Ui.dp(42), Ui.dp(42)));
             LinearLayout texts = Ui.vbox(a);

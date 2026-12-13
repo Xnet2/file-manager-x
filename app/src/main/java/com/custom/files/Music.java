@@ -31,7 +31,7 @@ final class Music {
         a.push(new Screen(a));
     }
 
-    private static int artColorTop() { return 0xFFFFF1D0; }
+    private static int artColorTop() { return Ui.PLAYER_TOP; }
 
     /** Centers its child as the largest square that fits. */
     static final class FitSquare extends FrameLayout {
@@ -319,7 +319,7 @@ final class Music {
         LinearLayout box = Ui.vbox(a);
         Ui.pad(box, 0, 10, 0, 6);
         View handle = new View(a);
-        handle.setBackground(Ui.round(0xFFD5DBE3, 3));
+        handle.setBackground(Ui.round(Ui.HANDLE, 3));
         LinearLayout.LayoutParams hp = Ui.lp(Ui.dp(40), Ui.dp(4));
         hp.gravity = Gravity.CENTER_HORIZONTAL;
         box.addView(handle, hp);
@@ -427,6 +427,79 @@ final class Music {
             setVisibility(GONE);
         }
 
+        // ---- swipe sideways (either way) to close
+
+        private float downX, downY, lastX;
+        private boolean tracking, swiping, leaving;
+        private android.view.VelocityTracker vt;
+
+        private void track(MotionEvent e) {
+            android.view.ViewConfiguration vc = android.view.ViewConfiguration.get(a);
+            int slop = vc.getScaledTouchSlop();
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    endTrack();
+                    if (leaving) return;
+                    tracking = true;
+                    downX = e.getRawX();
+                    downY = e.getRawY();
+                    vt = android.view.VelocityTracker.obtain();
+                    break;
+                case MotionEvent.ACTION_POINTER_DOWN:
+                    if (!swiping) endTrack();
+                    break;
+                case MotionEvent.ACTION_MOVE: {
+                    if (!tracking) return;
+                    float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
+                    if (!swiping) {
+                        if (Math.abs(dy) > slop && Math.abs(dy) > Math.abs(dx)) { endTrack(); return; }
+                        if (Math.abs(dx) <= slop) return;
+                        swiping = true;
+                        animate().cancel();
+                        lastX = e.getRawX();
+                    }
+                    // the bar itself moves, so speed is measured on the screen, not inside the view
+                    MotionEvent s = MotionEvent.obtain(e);
+                    s.setLocation(e.getRawX(), e.getRawY());
+                    vt.addMovement(s);
+                    s.recycle();
+                    setTranslationX(getTranslationX() + e.getRawX() - lastX);
+                    setAlpha(1f - 0.6f * Math.min(1f, Math.abs(getTranslationX()) / Math.max(1, getWidth())));
+                    lastX = e.getRawX();
+                    break;
+                }
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    if (swiping) {
+                        vt.computeCurrentVelocity(1000);
+                        float v = vt.getXVelocity(), x = getTranslationX();
+                        boolean fling = Math.abs(v) > vc.getScaledMinimumFlingVelocity() * 6;
+                        boolean out = e.getActionMasked() == MotionEvent.ACTION_UP
+                                && (fling ? Math.signum(v) == Math.signum(x) : Math.abs(x) > getWidth() * 0.35f);
+                        if (out) {
+                            leaving = true;
+                            animate().translationX(Math.signum(x) * getWidth()).alpha(0f).setDuration(150)
+                                    .withEndAction(Player::stop).start();
+                        } else animate().translationX(0).alpha(1f).setDuration(150).start();
+                    }
+                    endTrack();
+                    break;
+            }
+        }
+
+        private void endTrack() {
+            tracking = swiping = false;
+            if (vt != null) { vt.recycle(); vt = null; }
+        }
+
+        @Override public boolean onInterceptTouchEvent(MotionEvent e) { track(e); return swiping; }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent e) {
+            if (e.getActionMasked() != MotionEvent.ACTION_DOWN) track(e);
+            return true;
+        }
+
         private void updateProgress() {
             int d = Player.duration();
             int w = getWidth();
@@ -447,6 +520,10 @@ final class Music {
             art[0].setImageBitmap(Player.art);
             play.setImageResource(Player.playing() ? R.drawable.ic_pause : R.drawable.ic_play);
             if (!was) {
+                animate().cancel();
+                leaving = false;
+                setTranslationX(0);
+                setAlpha(1f);
                 MainActivity.H.removeCallbacks(tick);
                 post(tick);
             }
