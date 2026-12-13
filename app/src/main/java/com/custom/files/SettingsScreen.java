@@ -132,7 +132,7 @@ final class SettingsScreen extends LinearLayout implements MainActivity.Screen {
         check(c, "פתח כ…", null, () -> p.menuOpenAs, v -> p.menuOpenAs = v);
 
         c = section("אודות האפליקציה");
-        link(c, Flavor.NAME, "גרסה 2.3 · פועל ללא אינטרנט", () -> Dialogs.message(a, Flavor.NAME + " 2.3",
+        link(c, Flavor.NAME, "גרסה 2.4 · פועל ללא אינטרנט", () -> Dialogs.message(a, Flavor.NAME + " 2.4",
                 "מנהל קבצים מהיר ונקי, מותאם לעברית.\n\n• עיון, העתקה, העברה, שינוי שם ומחיקה\n• סל מיחזור עם שחזור\n• דחיסה וחילוץ ZIP\n• חיפוש מהיר, קטגוריות וניתוח אחסון\n• מציג תמונות, נגן וידאו ומוזיקה ועורך טקסט מובנים"));
     }
 

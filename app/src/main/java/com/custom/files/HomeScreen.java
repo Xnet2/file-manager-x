@@ -63,6 +63,12 @@ final class HomeScreen extends LinearLayout implements MainActivity.Screen {
         refresh();
     }
 
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
+        if (changed) DrawerHost.reserveEdge(this);
+    }
+
     @Override public boolean onBack() { return false; }
 
     @Override

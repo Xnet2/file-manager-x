@@ -56,6 +56,39 @@ final class Drawer extends FrameLayout {
         scrim.animate().alpha(0f).setDuration(180).withEndAction(() -> setVisibility(GONE)).start();
     }
 
+    // ------------------------------------------------------------ swipe (see DrawerHost)
+
+    void dragStart() {
+        panel.animate().cancel();
+        scrim.animate().cancel();
+        if (open) return;
+        if (getVisibility() != VISIBLE) { // otherwise it was caught while closing: continue from there
+            build();
+            panel.setTranslationX(panel.getLayoutParams().width);
+            scrim.setAlpha(0f);
+            setVisibility(VISIBLE);
+        }
+    }
+
+    void dragBy(float dx) {
+        int w = panel.getLayoutParams().width;
+        float x = Math.max(0, Math.min(w, panel.getTranslationX() + dx));
+        panel.setTranslationX(x);
+        scrim.setAlpha(1f - x / w);
+    }
+
+    /** fling: 1 = flung open, -1 = flung closed, 0 = released slowly (the nearer side wins). */
+    void dragEnd(int fling) {
+        open = fling != 0 ? fling > 0 : panel.getTranslationX() < panel.getLayoutParams().width / 2f;
+        if (open) {
+            panel.animate().translationX(0).setDuration(160).setInterpolator(new DecelerateInterpolator()).start();
+            scrim.animate().alpha(1f).setDuration(160).start();
+        } else {
+            open = true;
+            close();
+        }
+    }
+
     private void header(String s) {
         TextView t = Ui.text(a, s, 13, Ui.TEXT2, Ui.MEDIUM);
         Ui.pad(t, 22, 16, 22, 6);

@@ -81,7 +81,7 @@ public class MainActivity extends Activity {
         // Hebrew first: the whole UI is right-to-left regardless of the device language
         w.getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         setBars(Ui.SURFACE, true);
-        host = new FrameLayout(this);
+        host = new DrawerHost(this);
         host.setBackgroundColor(Ui.BG);
         screens = new FrameLayout(this);
         LinearLayout column = Ui.vbox(this);
