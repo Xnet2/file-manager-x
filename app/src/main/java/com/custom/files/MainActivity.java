@@ -57,18 +57,30 @@ public class MainActivity extends Activity {
     private final BroadcastReceiver mediaReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             if (!prefs.usb) return;
-            H.postDelayed(() -> {
-                Storage.list(MainActivity.this, true);
-                View t = top();
-                if (t instanceof HomeScreen) ((HomeScreen) t).refresh();
-                if (Intent.ACTION_MEDIA_MOUNTED.equals(i.getAction())) toast("זוהה התקן אחסון חדש");
-            }, 600);
+            // a USB drive reports that it was plugged in a few seconds before its files can be read
+            boolean plug = "android.hardware.usb.action.USB_DEVICE_ATTACHED".equals(i.getAction());
+            H.postDelayed(() -> drivesChanged(), plug ? 5000 : 600);
         }
     };
+
+    private void drivesChanged() {
+        if (isFinishing() || isDestroyed() || permShown) return;
+        ArrayList<Storage.Vol> old = Storage.list(this, false);
+        BG.execute(() -> {
+            ArrayList<Storage.Vol> now = Storage.list(getApplicationContext(), true);
+            H.post(() -> {
+                if (isDestroyed()) return;
+                if (now.size() > old.size()) toast("זוהה התקן אחסון חדש");
+                View t = top();
+                if (t instanceof HomeScreen) ((HomeScreen) t).refresh();
+            });
+        });
+    }
 
     @Override
     protected void onCreate(Bundle b) {
         prefs = new Prefs(this);
+        Src.init(this, prefs.root);
         Ui.theme(wantDark());
         Fx.applyTheme();
         Media.applyTheme();
@@ -102,7 +114,12 @@ public class MainActivity extends Activity {
         f.addAction(Intent.ACTION_MEDIA_UNMOUNTED);
         f.addAction(Intent.ACTION_MEDIA_REMOVED);
         f.addDataScheme("file");
-        try { registerReceiver(mediaReceiver, f); } catch (Exception ignored) { }
+        IntentFilter u = new IntentFilter("android.hardware.usb.action.USB_DEVICE_ATTACHED");
+        u.addAction("android.hardware.usb.action.USB_DEVICE_DETACHED");
+        try {
+            registerReceiver(mediaReceiver, f);
+            registerReceiver(mediaReceiver, u);
+        } catch (Exception ignored) { }
     }
 
     // ------------------------------------------------------------ theme
@@ -166,7 +183,7 @@ public class MainActivity extends Activity {
 
     private void openPath(String p) {
         File f = new File(p);
-        if (f.isDirectory()) push(BrowserScreen.dir(this, f), false);
+        if (f.isDirectory() || Src.of(f) != null) push(BrowserScreen.dir(this, f), false);
         else toast("התיקיה לא קיימת");
     }
 
@@ -219,6 +236,21 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE,
                     Manifest.permission.WRITE_EXTERNAL_STORAGE}, 1);
         }
+    }
+
+    /** Folder permission from the system picker. */
+    void askFolder(File dir) {
+        try { startActivityForResult(Src.Saf.ask(dir), 3); }
+        catch (Exception e) { toast("המכשיר לא מאפשר לתת גישה לתיקיה"); }
+    }
+
+    @Override
+    protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        if (code != 3 || result != RESULT_OK || data == null || data.getData() == null) return;
+        try { getContentResolver().takePersistableUriPermission(data.getData(), Intent.FLAG_GRANT_READ_URI_PERMISSION); }
+        catch (Exception e) { toast("הגישה לא נשמרה"); }
+        // the folder itself reloads in onResume, which comes right after this
     }
 
     @Override

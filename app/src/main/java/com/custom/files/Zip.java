@@ -173,6 +173,10 @@ final class Zip {
         return new File(tempRoot(c), key + "/" + path);
     }
 
+    static File tempFor(Context c, FileItem it) {
+        return tempFile(c, new File(it.file.getParent() + "|" + it.modified + "|" + it.size), it.name);
+    }
+
     /** Copy one entry to the cache (read-only: changes would not get back into the archive). */
     static void toTemp(File zip, String path, File out, Ops.Op op) throws IOException {
         if (out.exists() && !out.canWrite()) return; // complete (a half-written file is still writable)

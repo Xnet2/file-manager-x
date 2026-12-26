@@ -252,6 +252,10 @@ final class Fx {
 
     static void copyTree(File src, File dst, Ops.Op op) throws IOException {
         op.check();
+        if (!src.canRead()) {
+            Src s = Src.of(src);
+            if (s != null) { s.copyTree(src, dst, op); return; }
+        }
         if (src.isDirectory()) {
             if (!dst.exists() && !dst.mkdirs()) throw new IOException("לא ניתן ליצור את התיקיה " + dst.getName());
             File[] c = src.listFiles();

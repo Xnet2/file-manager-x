@@ -15,7 +15,7 @@ final class Prefs {
     // built-in viewers
     boolean viewImage, viewVideo, viewAudio, viewText;
     // notifications / bin / advanced
-    boolean notifyFull, trashDefault, confirmDelete, navIcon, usb, history, systemStorage;
+    boolean notifyFull, trashDefault, confirmDelete, navIcon, usb, history, systemStorage, root;
     boolean decimalUnits;
     static final int LIGHT = 0, DARK = 1, SYSTEM = 2;
     int theme;
@@ -41,6 +41,7 @@ final class Prefs {
         usb = sp.getBoolean("usb", true);
         history = sp.getBoolean("history", true);
         systemStorage = sp.getBoolean("systemStorage", false);
+        root = sp.getBoolean("root", false);
         decimalUnits = sp.getBoolean("decimalUnits", false);
         iconSelects = sp.getBoolean("iconSelects", true);
         theme = sp.getInt("theme", LIGHT);
@@ -60,7 +61,7 @@ final class Prefs {
                 .putBoolean("notifyFull", notifyFull).putBoolean("trashDefault", trashDefault)
                 .putBoolean("confirmDelete", confirmDelete).putBoolean("navIcon", navIcon)
                 .putBoolean("usb", usb).putBoolean("history", history)
-                .putBoolean("systemStorage", systemStorage).putBoolean("decimalUnits", decimalUnits).putBoolean("iconSelects", iconSelects).putInt("theme", theme)
+                .putBoolean("systemStorage", systemStorage).putBoolean("root", root).putBoolean("decimalUnits", decimalUnits).putBoolean("iconSelects", iconSelects).putInt("theme", theme)
                 .putBoolean("menuBookmark", menuBookmark).putBoolean("menuShortcut", menuShortcut)
                 .putBoolean("menuHide", menuHide).putBoolean("menuOpenAs", menuOpenAs)
                 .apply();

@@ -122,7 +122,23 @@ final class SettingsScreen extends LinearLayout implements MainActivity.Screen {
             p.history = v;
             if (!v) p.clearRecent();
         });
-        check(c, "הצג אחסון מערכת", "גישה לתיקיית השורש (/) לקריאה בלבד", () -> p.systemStorage, v -> p.systemStorage = v);
+        check(c, "הצג אחסון מערכת", "תיקיות המערכת (/), לצפייה בלבד", () -> p.systemStorage, v -> p.systemStorage = v);
+        final CheckBox[] rootBox = {null};
+        rootBox[0] = check(c, "שימוש בהרשאת רוט", "רק למכשירים פתוחים: צפייה והעתקה גם מתיקיות חסומות", () -> p.root, v -> {
+            p.root = v;
+            Src.init(a, v);
+            if (v) MainActivity.BG.execute(() -> {
+                boolean ok = Src.Root.available();
+                MainActivity.H.post(() -> {
+                    if (ok) { a.toast("הרשאת הרוט פעילה"); return; }
+                    p.root = false;
+                    p.save();
+                    Src.init(a, false);
+                    rootBox[0].setChecked(false);
+                    a.toast("לא נמצאה הרשאת רוט במכשיר");
+                });
+            });
+        });
         final TextView[] unitSub = {null};
         LinearLayout unitRow = Ui.settingRow(a, "יחידת גודל קובץ", unitText(), null, v -> {
             ArrayList<Dialogs.Item> m = new ArrayList<>();
@@ -140,7 +156,7 @@ final class SettingsScreen extends LinearLayout implements MainActivity.Screen {
         check(c, "פתח כ…", null, () -> p.menuOpenAs, v -> p.menuOpenAs = v);
 
         c = section("אודות האפליקציה");
-        link(c, Flavor.NAME, "גרסה 2.5 · פועל ללא אינטרנט", () -> Dialogs.message(a, Flavor.NAME + " 2.5",
+        link(c, Flavor.NAME, "גרסה 2.6 · פועל ללא אינטרנט", () -> Dialogs.message(a, Flavor.NAME + " 2.6",
                 "מנהל קבצים מהיר ונקי, מותאם לעברית.\n\n• עיון, העתקה, העברה, שינוי שם ומחיקה\n• סל מיחזור עם שחזור\n• דחיסה, חילוץ ועיון בתוך קובצי ZIP\n• צפייה ועריכה של קובצי אנשי קשר (VCF)\n• חיפוש מהיר, קטגוריות וניתוח אחסון\n• מציג תמונות, נגן וידאו ומוזיקה ועורך טקסט מובנים"));
     }
 

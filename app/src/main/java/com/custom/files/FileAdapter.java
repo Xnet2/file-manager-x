@@ -173,7 +173,7 @@ final class FileAdapter extends BaseAdapter {
         }
         // thumbnails: media files, or the cover of a media-folder group
         if (it.cover != null && Thumbs.supports(it.coverKind)) Thumbs.load(a, h.thumb, it.cover, it.coverKind, thumbPx);
-        else if (!it.dir && it.zipPath == null && Thumbs.supports(k)) Thumbs.load(a, h.thumb, it.file, k, thumbPx);
+        else if (!it.dir && it.zipPath == null && it.src == null && Thumbs.supports(k)) Thumbs.load(a, h.thumb, it.file, k, thumbPx);
         else {
             h.thumb.setTag(null);
             h.thumb.setImageDrawable(null);
@@ -206,7 +206,7 @@ final class FileAdapter extends BaseAdapter {
         h.root.setBackground(it.selected ? h.bgSel : h.bgNormal);
         h.root.setAlpha(it.name.startsWith(".") ? 0.6f : 1f);
         h.info.setText(info(it, grid));
-        if (h.date != null) h.date.setText(trash ? Fx.date(it.trashTime) : Fx.date(it.modified));
+        if (h.date != null) h.date.setText(trash ? Fx.date(it.trashTime) : it.modified <= 0 ? "" : Fx.date(it.modified));
     }
 
     /** Second line: item count / size (+ where it lives for search & categories). */

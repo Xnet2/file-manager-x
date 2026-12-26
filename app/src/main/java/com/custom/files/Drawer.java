@@ -192,7 +192,7 @@ final class Drawer extends FrameLayout {
     private void folder(String p, int icon, int color, boolean pinned) {
         File f = new File(p), parent = f.getParentFile();
         item(icon, color, nameOf(a, f), Storage.pretty(a, parent == null ? f : parent), () -> {
-            if (f.isDirectory()) a.push(BrowserScreen.dir(a, f));
+            if (f.isDirectory() || Src.of(f) != null) a.push(BrowserScreen.dir(a, f));
             else a.toast("התיקיה לא קיימת");
         });
         LinearLayout row = (LinearLayout) col.getChildAt(col.getChildCount() - 1);

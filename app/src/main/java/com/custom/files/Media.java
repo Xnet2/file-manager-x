@@ -74,6 +74,27 @@ final class Media {
         return out;
     }
 
+    /** Drives that the media index has files from but that are not in the list yet. */
+    static ArrayList<String> otherRoots(Context c, java.util.List<Storage.Vol> have) {
+        ArrayList<String> out = new ArrayList<>();
+        StringBuilder sel = new StringBuilder("_data IS NOT NULL");
+        ArrayList<String> args = new ArrayList<>();
+        for (Storage.Vol v : have) { sel.append(" AND _data NOT LIKE ? ESCAPE '\\'"); args.add(esc(v.root.getPath()) + "/%"); }
+        for (int i = 0; i < 6; i++) {
+            try (Cursor cur = c.getContentResolver().query(FILES, new String[]{"_data"}, sel.toString(), args.toArray(new String[0]), null)) {
+                String root = null;
+                if (cur != null) for (int k = 0; k < 200 && root == null && cur.moveToNext(); k++) root = Volumes.rootOf(cur.getString(0));
+                if (root == null) return out;
+                out.add(root);
+                sel.append(" AND _data NOT LIKE ? ESCAPE '\\'");
+                args.add(esc(root) + "/%");
+            } catch (Exception e) {
+                return out;
+            }
+        }
+        return out;
+    }
+
     /** Folders that contain files of the category, with a cover file for the thumbnail. */
     static ArrayList<FileItem> groups(Context c, int cat, boolean hidden) {
         LinkedHashMap<String, long[]> stats = new LinkedHashMap<>();

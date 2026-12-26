@@ -59,7 +59,7 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
     private LinearLayout bar, selBar, searchBar, actionBar, pasteBar, crumbs, emptyView, usageChip;
     private HorizontalScrollView crumbScroll;
     private View crumbRow;
-    private TextView title, subtitle, selTitle, pasteTitle, pasteSub, emptyText, usageText;
+    private TextView title, subtitle, selTitle, pasteTitle, pasteSub, emptyText, emptyBtn, usageText;
     private Ui.Pie usagePie;
     private EditText searchEt;
     private ImageView searchGo, searchClear, leading;
@@ -332,6 +332,9 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
         emptyText = Ui.text(a, "", 15, Ui.TEXT2);
         emptyText.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
         emptyView.addView(emptyText, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 12, 0, 0));
+        emptyBtn = Ui.button(a, "מתן גישה", true, v -> a.askFolder(cur().dir));
+        emptyBtn.setVisibility(GONE);
+        emptyView.addView(emptyBtn, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 18, 0, 0));
         emptyView.setVisibility(GONE);
         content.addView(emptyView, new LayoutParams(Ui.MATCH, Ui.MATCH));
 
@@ -372,6 +375,11 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
             action(R.drawable.ic_archive, "חלץ", true, () -> extractRows(selected()));
             action(R.drawable.ic_open, "פתח באמצעות", selCount == 1 && !selected().get(0).dir, () -> {
                 if (selCount == 1 && !selected().get(0).dir) openZipRow(selected().get(0), true);
+            });
+        } else if (viewOnly()) {
+            action(R.drawable.ic_copy, "העתק", true, () -> toClip(selected(), false));
+            action(R.drawable.ic_open, "פתח באמצעות", selCount == 1 && !selected().get(0).dir, () -> {
+                if (selCount == 1 && !selected().get(0).dir) openClosed(selected().get(0), true);
             });
         } else {
             action(R.drawable.ic_copy, "העתק", true, () -> toClip(selected(), false));
@@ -609,12 +617,22 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
         MainActivity.BG.execute(() -> {
             ArrayList<FileItem> items = new ArrayList<>();
             String err = null;
+            boolean ask = false;
             try {
                 switch (l.mode) {
                     case M_DIR: {
                         File[] fs = l.dir.listFiles();
-                        if (fs == null) err = l.dir.exists() ? "אין גישה לתיקיה זו" : "התיקיה לא קיימת";
-                        else for (File f : fs) {
+                        if (fs == null || fs.length == 0 && Src.isPrivate(l.dir)) { // closed to ordinary access
+                            Src s = Src.of(l.dir);
+                            ArrayList<FileItem> found = s != null ? s.list(l.dir) : Src.known(l.dir);
+                            for (FileItem it : found) if (hidden || !it.name.startsWith(".")) items.add(it);
+                            if (s != null || !found.isEmpty()) break;
+                            ask = Src.canAsk(l.dir);
+                            if (Src.isPrivate(l.dir)) err = ask ? "אנדרואיד חוסם את התיקיה הזו.\nאפשר לתת לה גישה: לוחצים כאן, ובמסך שנפתח על \"שימוש בתיקיה הזו\""
+                                    : "אנדרואיד חוסם את התיקיה הזו לכל האפליקציות.\nבמכשיר עם רוט אפשר לפתוח אותה דרך ההגדרות";
+                            else if (ask) err = "המכשיר לא נותן גישה ישירה לכונן הזה.\nאפשר לתת לו גישה: לוחצים כאן, ובמסך שנפתח על \"שימוש בתיקיה הזו\"";
+                            else err = l.dir.exists() ? "אין גישה לתיקיה זו" : "התיקיה לא קיימת";
+                        } else for (File f : fs) {
                             if (!hidden && f.getName().startsWith(".")) continue;
                             items.add(new FileItem(f));
                         }
@@ -636,7 +654,12 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
             }
             final ArrayList<FileItem> fi = items;
             final String fe = err;
-            MainActivity.H.post(() -> { if (g == gen) loaded(fi, fe); });
+            final boolean fa = ask;
+            MainActivity.H.post(() -> {
+                if (g != gen) return;
+                loaded(fi, fe);
+                emptyBtn.setVisibility(fa ? VISIBLE : GONE);
+            });
             if (l.mode == M_DIR) countChildren(fi, g, hidden);
         });
     }
@@ -644,9 +667,10 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
     private void countChildren(ArrayList<FileItem> items, int g, boolean hidden) {
         int k = 0;
         for (FileItem it : items) {
-            if (!it.dir) continue;
+            if (!it.dir || it.src != null) continue;
             if (g != gen) return;
             String[] n = it.file.list();
+            if (n == null) continue; // closed folder: better no number than "0"
             int c = 0;
             if (n != null) {
                 if (hidden) c = n.length;
@@ -936,7 +960,35 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
         return f;
     }
 
+    /** Folders reached through root or a system permission are for viewing and copying out. */
+    private boolean viewOnly() {
+        for (FileItem it : all) if (it.src != null) return true;
+        return false;
+    }
+
+    private void openClosed(FileItem it, boolean chooser) {
+        if (Fx.blocked(a, it.name)) return;
+        File tmp = Zip.tempFor(a, it);
+        Ops.run(a, "פותח…", op -> {
+            if (tmp.exists() && !tmp.canWrite()) return;
+            op.total = it.size;
+            File par = tmp.getParentFile();
+            par.mkdirs();
+            if (par.getUsableSpace() < it.size + (16L << 20)) throw new java.io.IOException("אין מספיק מקום פנוי לפתיחת הקובץ");
+            Src.copyFile(it.src, it.file, tmp, op);
+            tmp.setReadOnly();
+        }, (op, err) -> {
+            if (op.cancel) return;
+            if (err != null) { a.toast(err.getMessage() == null ? "לא ניתן לפתוח את הקובץ" : err.getMessage()); return; }
+            if (selecting) exitSelection();
+            if (chooser) Fx.open(a, tmp, true);
+            else if (Zip.is(it.name)) go(zipLoc(tmp, "", android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)));
+            else Fx.open(a, new FileItem(tmp), Collections.singletonList(new FileItem(tmp)));
+        });
+    }
+
     private void openFile(FileItem it) {
+        if (it.src != null) { openClosed(it, false); return; }
         if (Zip.is(it.name)) { go(zipLoc(it.file, "", it.file.getParentFile())); return; }
         Fx.open(a, it, ad.items);
     }

@@ -30,9 +30,11 @@ import android.widget.SeekBar;
 import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
 
 /**
  * Compatibility with old Android versions, down to 4.4 (API 19). Newer phones use the real system features;
@@ -238,14 +240,39 @@ final class C {
         Files.move(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);
     }
 
-    /** {is primary ("1"/"0"), description} or null when the system cannot tell. */
-    static String[] volume(Context c, File root) {
-        if (SDK < 24) return null;
+    /** All mounted drives the system knows: {path, "1" when primary, description}. */
+    static ArrayList<String[]> volumes(Context c) {
+        ArrayList<String[]> out = new ArrayList<>();
+        StorageManager sm = (StorageManager) c.getSystemService(Context.STORAGE_SERVICE);
         try {
-            StorageVolume v = ((StorageManager) c.getSystemService(Context.STORAGE_SERVICE)).getStorageVolume(root);
-            return v == null ? null : new String[]{v.isPrimary() ? "1" : "0", v.getDescription(c)};
-        } catch (Exception e) {
-            return null;
+            if (SDK >= 24) volumes24(c, sm, out);
+            else volumesOld(c, sm, out);
+        } catch (Throwable ignored) { } // hidden functions may be missing
+        return out;
+    }
+
+    private static void volumes24(Context c, StorageManager sm, ArrayList<String[]> out) {
+        for (StorageVolume v : sm.getStorageVolumes()) {
+            String st = v.getState();
+            if (!"mounted".equals(st) && !"mounted_ro".equals(st)) continue;
+            String path = null;
+            if (SDK >= 30) path = v.getDirectory() == null ? null : v.getDirectory().getPath();
+            else try { path = (String) StorageVolume.class.getMethod("getPath").invoke(v); } catch (Exception ignored) { }
+            if (path == null && v.getUuid() != null) path = "/storage/" + v.getUuid();
+            if (path != null) out.add(new String[]{path, v.isPrimary() ? "1" : "0", String.valueOf(v.getDescription(c))});
+        }
+    }
+
+    private static void volumesOld(Context c, StorageManager sm, ArrayList<String[]> out) throws Exception {
+        Object[] all = (Object[]) StorageManager.class.getMethod("getVolumeList").invoke(sm);
+        Method state = StorageManager.class.getMethod("getVolumeState", String.class);
+        for (Object v : all) {
+            String path = (String) v.getClass().getMethod("getPath").invoke(v);
+            if (!String.valueOf(state.invoke(sm, path)).startsWith("mounted")) continue;
+            boolean primary = (Boolean) v.getClass().getMethod("isPrimary").invoke(v);
+            String about = path;
+            try { about += " " + v.getClass().getMethod("getDescription", Context.class).invoke(v, c); } catch (Exception ignored) { }
+            out.add(new String[]{path, primary ? "1" : "0", about});
         }
     }
 

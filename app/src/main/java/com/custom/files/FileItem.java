@@ -41,6 +41,18 @@ final class FileItem {
         kind = Fx.K_DIR;
     }
 
+    Src src;                      // reached through root or a system permission, not as a normal file
+
+    FileItem(Src src, File f, boolean dir, long size, long modified) {
+        this.src = src;
+        file = f;
+        name = f.getName();
+        this.dir = dir;
+        this.size = dir ? 0 : size;
+        this.modified = modified;
+        kind = dir ? Fx.K_DIR : Fx.kind(name);
+    }
+
     String zipPath;               // a row inside an archive: its path there (`file` is then not a real file)
 
     FileItem(File zip, String path, boolean dir, long size, long modified) {
