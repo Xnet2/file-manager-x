@@ -50,13 +50,16 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
         File out;              // M_ZIP: real folder that extracted files go to
     }
 
+    /** Drive → the last folder that was open on it. */
+    static final java.util.HashMap<String, File> LAST = new java.util.HashMap<>();
+
     private final MainActivity a;
     private final Prefs p;
     private final ArrayList<Loc> hist = new ArrayList<>();
     private final ArrayList<FileItem> all = new ArrayList<>();
     private final FileAdapter ad;
 
-    private LinearLayout bar, selBar, searchBar, actionBar, pasteBar, crumbs, emptyView, usageChip;
+    private LinearLayout bar, selBar, searchBar, actionBar, pasteBar, crumbs, emptyView, usageChip, recentBox;
     private HorizontalScrollView crumbScroll;
     private View crumbRow;
     private TextView title, subtitle, selTitle, pasteTitle, pasteSub, emptyText, emptyBtn, usageText;
@@ -67,6 +70,8 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
     private GridView grid;
     private ProgressBar progress;
 
+    private android.widget.ScrollView recentScroll;
+    private FileItem anchor; // the last item that was marked: a long press marks everything from here
     private String filter = "";
     private boolean searchOpen, selecting, mute, loading;
     private int gen, selCount;
@@ -134,6 +139,7 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
             if (selecting) toggle(it);
             else selectToggle(it);
         };
+        ad.iconHold = this::hold;
 
         LinearLayout col = Ui.vbox(a);
         addView(col, new LayoutParams(Ui.MATCH, Ui.MATCH));
@@ -146,9 +152,10 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
         buildSearchBar(top);
         buildCrumbs(col);
 
-        FrameLayout content = new FrameLayout(a);
+        PullFrame content = new PullFrame(a, () -> !selecting && !loading && recentScroll.getVisibility() != VISIBLE, this::refresh);
         col.addView(content, Ui.lp(Ui.MATCH, 0, 1));
         buildContent(content);
+        content.ready();
 
         buildPasteBar(col);
         actionBar = Ui.hbox(a);
@@ -253,7 +260,10 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
         });
         searchEt.setOnEditorActionListener((v, id, e) -> {
             if (cur().mode == M_DIR) deepSearch();
-            else a.hideKeyboard();
+            else {
+                p.addSearch(searchEt.getText().toString());
+                a.hideKeyboard();
+            }
             return true;
         });
         top.addView(searchBar, new LayoutParams(Ui.MATCH, Ui.MATCH));
@@ -337,6 +347,14 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
         emptyView.addView(emptyBtn, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 18, 0, 0));
         emptyView.setVisibility(GONE);
         content.addView(emptyView, new LayoutParams(Ui.MATCH, Ui.MATCH));
+
+        recentScroll = new android.widget.ScrollView(a);
+        recentScroll.setVerticalScrollBarEnabled(false);
+        recentScroll.setVisibility(GONE);
+        recentBox = Ui.vbox(a);
+        Ui.pad(recentBox, 0, 8, 0, 16);
+        recentScroll.addView(recentBox);
+        content.addView(recentScroll, new LayoutParams(Ui.MATCH, Ui.MATCH));
 
         progress = new ProgressBar(a);
         C.spin(progress, Ui.csl(Ui.PRIMARY));
@@ -613,6 +631,10 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
         loading = true;
         MainActivity.H.removeCallbacks(showProgress);
         MainActivity.H.postDelayed(showProgress, 200);
+        if (l.mode == M_DIR) {
+            Storage.Vol v = Storage.of(a, l.dir);
+            if (v != null) LAST.put(v.root.getPath(), l.dir);
+        }
         if (l.mode == M_DEEP) { deep(l, g, hidden); return; }
         MainActivity.BG.execute(() -> {
             ArrayList<FileItem> items = new ArrayList<>();
@@ -735,8 +757,39 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
         }
         ad.set(shown);
         if (!filter.isEmpty()) emptyText.setText(emptyMessage());
-        emptyView.setVisibility(shown.isEmpty() && !loading ? VISIBLE : GONE);
+        showRecent();
+        emptyView.setVisibility(shown.isEmpty() && !loading && recentScroll.getVisibility() != VISIBLE ? VISIBLE : GONE);
         updateSubtitle();
+    }
+
+    /** Recent searches, while the search field is still empty. */
+    private void showRecent() {
+        ArrayList<String> rec = cur().mode == M_GLOBAL && cur().query.isEmpty() ? p.searches() : new ArrayList<>();
+        recentScroll.setVisibility(rec.isEmpty() ? GONE : VISIBLE);
+        recentBox.removeAllViews();
+        if (rec.isEmpty()) return;
+        TextView h = Ui.text(a, "חיפושים אחרונים", 13, Ui.TEXT2, Ui.MEDIUM);
+        Ui.pad(h, 20, 8, 20, 6);
+        recentBox.addView(h);
+        for (String q : rec) {
+            LinearLayout r = Ui.hbox(a);
+            Ui.pad(r, 20, 0, 6, 0);
+            r.setBackground(Ui.rippleRect());
+            r.addView(Ui.img(a, R.drawable.ic_history, Ui.TEXT3), Ui.lp(Ui.dp(22), Ui.dp(22)));
+            TextView t = Ui.line(a, q, 16, Ui.TEXT, Ui.REGULAR);
+            t.setPaddingRelative(Ui.dp(16), 0, Ui.dp(8), 0);
+            r.addView(t, Ui.lp(0, Ui.WRAP, 1));
+            r.addView(Ui.iconBtn(a, R.drawable.ic_close, Ui.TEXT3, "הסרה", v -> { p.removeSearch(q); applyFilter(); }));
+            r.setOnClickListener(v -> {
+                p.addSearch(q); // back to the top of the list
+                searchEt.setText(q);
+                searchEt.setSelection(q.length());
+                a.hideKeyboard();
+            });
+            recentBox.addView(r, Ui.lp(Ui.MATCH, Ui.dp(52)));
+        }
+        recentBox.addView(Ui.button(a, "ניקוי הרשימה", false, v -> { p.clearSearches(); applyFilter(); }),
+                Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 8, 8, 8, 0));
     }
 
     /** Recursive search below the current folder; results stream in while searching. */
@@ -852,6 +905,7 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
         n.mode = M_DEEP;
         n.dir = cur().dir;
         n.query = q;
+        p.addSearch(q);
         go(n);
     }
 
@@ -864,6 +918,7 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
         a.hideKeyboard();
         Loc l = cur();
         if (l.mode == M_TRASH) { trashMenu(it); return; }
+        if (l.mode == M_GLOBAL) p.addSearch(l.query); // a result was opened: worth remembering
         if (l.mode == M_ZIP) {
             if (it.dir) go(zipLoc(l.dir, it.zipPath, l.out));
             else openZipRow(it, false);
@@ -883,7 +938,20 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
 
     private void onLongClick(int pos) {
         if (pos < 0 || pos >= ad.items.size()) return;
-        selectToggle(ad.items.get(pos));
+        hold(ad.items.get(pos));
+    }
+
+    /** Long press: the first one starts marking, the next one marks everything between the two. */
+    private void hold(FileItem it) {
+        int from = selecting && !it.selected ? ad.items.indexOf(anchor) : -1, to = ad.items.indexOf(it);
+        if (from < 0 || to < 0) { selectToggle(it); return; }
+        for (int i = Math.min(from, to); i <= Math.max(from, to); i++) ad.items.get(i).selected = true;
+        anchor = it;
+        selCount = 0;
+        for (FileItem x : ad.items) if (x.selected) selCount++;
+        ad.notifyDataSetChanged();
+        buildActions();
+        updateSubtitle();
     }
 
     /** Long-press, or a tap on the file icon (when enabled in settings): select / unselect. */
@@ -894,6 +962,7 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
             a.hideKeyboard();
         }
         it.selected = !it.selected;
+        if (it.selected) anchor = it;
         selCount += it.selected ? 1 : -1;
         if (selCount <= 0) { exitSelection(); return; }
         ad.notifyDataSetChanged();
@@ -903,6 +972,7 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
 
     private void toggle(FileItem it) {
         it.selected = !it.selected;
+        if (it.selected) anchor = it;
         selCount += it.selected ? 1 : -1;
         if (selCount <= 0) { exitSelection(); return; }
         ad.notifyDataSetChanged();
@@ -914,6 +984,7 @@ final class BrowserScreen extends FrameLayout implements MainActivity.Screen {
         selecting = false;
         ad.selecting = false;
         for (FileItem it : all) it.selected = false;
+        anchor = null;
         selCount = 0;
         ad.notifyDataSetChanged();
         updateChrome();

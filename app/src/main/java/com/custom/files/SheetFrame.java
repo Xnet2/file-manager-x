@@ -32,7 +32,7 @@ final class SheetFrame extends FrameLayout {
     }
 
     /** A list inside the sheet that is not at its top keeps the gesture for scrolling. */
-    private static boolean scrollsUp(ViewGroup g, float x, float y) {
+    static boolean scrollsUp(ViewGroup g, float x, float y) {
         int[] p = new int[2];
         for (int i = 0; i < g.getChildCount(); i++) {
             View v = g.getChildAt(i);

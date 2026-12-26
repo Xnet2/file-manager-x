@@ -95,5 +95,25 @@ final class Prefs {
         sp.edit().putString("recent", String.join("\n", r)).apply();
     }
 
+    ArrayList<String> searches() { return history ? list("searches") : new ArrayList<>(); }
+
+    void addSearch(String q) {
+        q = q.replace("\n", " ").trim();
+        if (!history || q.length() < 2) return;
+        ArrayList<String> r = searches();
+        r.remove(q);
+        r.add(0, q);
+        while (r.size() > 10) r.remove(r.size() - 1);
+        sp.edit().putString("searches", String.join("\n", r)).apply();
+    }
+
+    void removeSearch(String q) {
+        ArrayList<String> r = searches();
+        r.remove(q);
+        sp.edit().putString("searches", String.join("\n", r)).apply();
+    }
+
+    void clearSearches() { sp.edit().remove("searches").apply(); }
+
     void clearRecent() { sp.edit().remove("recent").apply(); }
 }

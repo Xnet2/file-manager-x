@@ -242,9 +242,18 @@ final class Drawer extends FrameLayout {
             }
             return;
         }
+        item(R.drawable.ic_home, Ui.TEXT2, "מסך הבית", null, () -> { });
+        File here = a.top() instanceof BrowserScreen ? ((BrowserScreen) a.top()).currentDir() : null;
         for (Storage.Vol v : Storage.list(a, false)) {
             String sub = v.total > 0 ? Fx.size(v.free) + " פנויים מתוך " + Fx.size(v.total) : null;
             item(v.primary ? R.drawable.ic_phone : R.drawable.ic_sd, Ui.TEXT2, v.label, sub, () -> a.push(BrowserScreen.dir(a, v.root)));
+            File last = BrowserScreen.LAST.get(v.root.getPath()); // where the user was on this drive
+            if (last == null || last.equals(v.root) || last.equals(here)) continue;
+            item(R.drawable.ic_history, Ui.PRIMARY, "חזרה אל " + last.getName(), Storage.pretty(a, last.getParentFile()), () -> {
+                if (last.isDirectory() || Src.of(last) != null) a.push(BrowserScreen.dir(a, last));
+                else a.toast("התיקיה לא קיימת");
+            });
+            Ui.pad(col.getChildAt(col.getChildCount() - 1), 46, 0, 16, 0);
         }
         if (a.prefs.systemStorage)
             item(R.drawable.ic_system, Ui.TEXT2, "אחסון מערכת", "/", () -> a.push(BrowserScreen.dir(a, new File("/"))));

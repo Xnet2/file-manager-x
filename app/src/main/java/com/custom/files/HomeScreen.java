@@ -46,7 +46,10 @@ final class HomeScreen extends LinearLayout implements MainActivity.Screen {
         LinearLayout col = Ui.vbox(a);
         Ui.pad(col, 10, 10, 10, 10);
         sv.addView(col, new ScrollView.LayoutParams(Ui.MATCH, Ui.WRAP));
-        addView(sv, Ui.lp(Ui.MATCH, 0, 1));
+        PullFrame pull = new PullFrame(a, () -> true, this::refresh);
+        pull.addView(sv, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
+        pull.ready();
+        addView(pull, Ui.lp(Ui.MATCH, 0, 1));
 
         grid = Ui.vbox(a);
         col.addView(grid);

@@ -118,9 +118,9 @@ final class SettingsScreen extends LinearLayout implements MainActivity.Screen {
         c = section("הגדרות מתקדמות");
         check(c, "הצג תמיד את סמל הניווט (☰)", "בתוך תיקיות: תפריט צד במקום חץ חזרה", () -> p.navIcon, v -> p.navIcon = v);
         check(c, "זיהוי חיבור USB", "רענון אוטומטי כשמחברים כרטיס SD או כונן USB", () -> p.usb, v -> p.usb = v);
-        check(c, "הצג היסטוריה", "תיקיות אחרונות בתפריט הצד", () -> p.history, v -> {
+        check(c, "הצג היסטוריה", "תיקיות וחיפושים אחרונים", () -> p.history, v -> {
             p.history = v;
-            if (!v) p.clearRecent();
+            if (!v) { p.clearRecent(); p.clearSearches(); }
         });
         check(c, "הצג אחסון מערכת", "תיקיות המערכת (/), לצפייה בלבד", () -> p.systemStorage, v -> p.systemStorage = v);
         final CheckBox[] rootBox = {null};

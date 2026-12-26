@@ -25,6 +25,8 @@ final class FileAdapter extends BaseAdapter {
     final int thumbPx = Ui.dp(96);
     /** Tap on the file icon selects instead of opening (like File Manager +). Null = off. */
     Tap iconTap;
+    /** Long press on the icon, same as on the rest of the row. */
+    Tap iconHold;
 
     interface Tap { void accept(FileItem it); }
 
@@ -194,7 +196,7 @@ final class FileAdapter extends BaseAdapter {
             });
             h.tile.setOnLongClickListener(v -> {
                 v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
-                iconTap.accept((FileItem) v.getTag());
+                iconHold.accept((FileItem) v.getTag());
                 return true;
             });
         } else {
